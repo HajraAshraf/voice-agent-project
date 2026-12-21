@@ -2,7 +2,7 @@
 
 An AI customer support agent you talk to in the browser. It will answer questions from a knowledge base and act on orders: tracking, cancelling and refunding.
 
-**Status:** you can talk to the agent in LiveKit's test console. It can't look up orders yet, and the web page isn't connected to it. See the [roadmap](#roadmap).
+**Status:** you can talk to the agent in LiveKit's test console, and the backend has demo customers, login and call passes. The agent can't look up orders yet, and the web page isn't connected to it. See the [roadmap](#roadmap).
 
 ## How it fits together
 
@@ -31,8 +31,11 @@ Backend, then open http://localhost:8000/health:
 ```bash
 cd backend
 uv run alembic upgrade head
+uv run python -m app.seed
 uv run uvicorn app.main:app --reload
 ```
+
+`app.seed` loads the demo customers and orders. Run it again any time to reset them: order dates are counted back from today, so Priya's laptop was always ordered "last week".
 
 Web app, then open http://localhost:3000:
 
@@ -53,9 +56,23 @@ uv run --env-file ../.env lk agent dev --legacy-auth
 
 It prints an **Agent console** link. Open that in a browser where you're signed in to LiveKit, and you can talk to the agent. `--legacy-auth` uses the keys in `.env`, so the tool itself needs no sign-in.
 
+The agent registers under the name in `LIVEKIT_AGENT_DEPLOYMENT` (`dev-local` in `.env.example`), and the backend sends calls to that same name. Keep it set, so the two always find each other and the console link stays the same between restarts.
+
+## Demo accounts
+
+Every demo customer's password is `voice-demo`.
+
+| Email | Orders |
+| --- | --- |
+| priya@example.com | 451792: a laptop ordered 6 days ago, shipped with Blue Dart |
+| rahul@example.com | 318460: headphones delivered 10 days ago. 318547: a phone case, not shipped yet |
+| aisha@example.com | 207315: an induction cooktop delivered 45 days ago. 207388: an air fryer, cancelled |
+
+To try the backend by hand, open http://localhost:8000/docs, use **POST /auth/login** with one of these, then **GET /orders** or **POST /calls**. A call returns a pass for a new LiveKit room that only that customer can join, and the agent is sent to the room with the call's ID.
+
 ## Check it
 
-The backend tests use the local database, so start that first.
+The backend tests use their own database, `voice_agent_test`, in the local PostgreSQL, so start that first. Your demo data isn't touched.
 
 ```bash
 (cd backend && uv run pytest && uv run ruff check .)
@@ -70,12 +87,14 @@ The backend tests use the local database, so start that first.
 - LiveKit keeps each call's recording and transcript for 30 days. Pass `record=False` to `session.start()` to turn that off.
 - Python is pinned to 3.13, where every package we use has a ready-made build for Intel Macs.
 - The database is on port 5434, because other PostgreSQL installs often take 5432 and 5433.
+- Login is a cookie that page scripts can't read. Only a hash of it is stored, and passwords are stored as Argon2 hashes.
+- A call pass is signed by the backend and lasts 15 minutes. The browser can read it but not change it, so it holds IDs only, and the agent can trust them. The backend ignores any room, identity or agent the browser asks for.
 
 ## Roadmap
 
 - [x] Project skeleton
 - [x] An agent you can talk to
-- [ ] Demo customers and orders, login, and call tokens
+- [x] Demo customers and orders, login, and call tokens
 - [ ] Live conversation and transcript on the web page
 - [ ] Order status by voice, with a log of every tool call
 - [ ] Cancellations with confirmation, and refunds
