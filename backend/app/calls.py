@@ -1,0 +1,70 @@
+"""Start a voice call: a new LiveKit room, a pass for that room only, and the agent sent to it."""
+
+import json
+import uuid
+
+from fastapi import APIRouter, status
+from livekit import api
+from pydantic import BaseModel
+
+from app.auth import CurrentCustomer
+from app.config import settings
+from app.database import SessionDep
+from app.models import Call
+
+router = APIRouter(prefix="/calls", tags=["calls"])
+
+
+class CallStarted(BaseModel):
+    # LiveKit's web code (TokenSource.endpoint) reads these two names.
+    server_url: str
+    participant_token: str
+    room_name: str
+    call_id: uuid.UUID
+
+
+def call_token(customer_id: uuid.UUID, customer_name: str, call: Call) -> str:
+    """Sign a pass that joins this one room, as this customer, and brings the agent along.
+
+    The browser can read the pass but not change it, because only the backend has the
+    secret. So the agent can trust the IDs in it. It holds IDs only, never personal details.
+    """
+    dispatch = api.RoomAgentDispatch(
+        agent_name=settings.livekit_agent_name,
+        deployment=settings.livekit_agent_deployment,
+        metadata=json.dumps({"call_id": str(call.id), "customer_id": str(customer_id)}),
+    )
+    return (
+        api.AccessToken(settings.livekit_api_key, settings.livekit_api_secret)
+        .with_identity(f"customer-{customer_id}")
+        .with_name(customer_name)
+        .with_ttl(settings.call_token_lifetime)
+        .with_grants(
+            api.VideoGrants(
+                room_join=True,
+                room=call.room_name,
+                can_publish=True,
+                can_publish_sources=["microphone"],
+                can_subscribe=True,
+                can_publish_data=True,
+            )
+        )
+        .with_room_config(api.RoomConfiguration(agents=[dispatch]))
+        .to_jwt()
+    )
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def start_call(customer: CurrentCustomer, session: SessionDep) -> CallStarted:
+    """Anything the browser sends (room name, identity, agent) is ignored: the backend decides."""
+    call = Call(id=uuid.uuid4(), customer_id=customer.id)
+    # A new room every time, because LiveKit only sends the agent when a room is created.
+    call.room_name = f"call-{call.id.hex}"
+    session.add(call)
+    await session.commit()
+    return CallStarted(
+        server_url=settings.livekit_url,
+        participant_token=call_token(customer.id, customer.name, call),
+        room_name=call.room_name,
+        call_id=call.id,
+    )

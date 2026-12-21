@@ -4,13 +4,13 @@ from alembic import context
 from sqlalchemy import create_engine
 
 from app.config import settings
+from app.models import Base
 
 if context.config.config_file_name is not None:
     fileConfig(context.config.config_file_name)
 
-# Set this to the models' metadata once tables exist, so Alembic can compare
-# the models with the database and write migrations from the difference.
-target_metadata = None
+# Alembic compares these models with the database to write new migrations.
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
