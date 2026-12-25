@@ -5,7 +5,7 @@ import { TokenSource, type TokenSourceResponseObject } from 'livekit-client';
 import { useSession } from '@livekit/components-react';
 import { AgentSessionProvider } from '@/components/agents-ui/agent-session-provider';
 import { StartAudioButton } from '@/components/agents-ui/start-audio-button';
-import { ViewController } from '@/components/app/view-controller';
+import { CallView } from '@/components/app/call-view';
 import { toastAlert, useAgentErrors } from '@/hooks/useAgentErrors';
 import { useDebugMode } from '@/hooks/useDebug';
 
@@ -48,8 +48,8 @@ async function requestCallPass(): Promise<TokenSourceResponseObject> {
 }
 
 interface CallProps {
-  /** Called once the call is over, or couldn't start. */
-  onEnd: () => void;
+  /** Called once the call is over (`connected` true), or couldn't start. */
+  onEnd: (connected: boolean) => void;
   onLoggedOut: () => void;
 }
 
@@ -82,22 +82,20 @@ export function Call({ onEnd, onLoggedOut }: CallProps) {
       toastAlert(problem);
       session.end();
       if (problem.title === 'Please log in again') onLoggedOut();
-      else onEnd();
+      else onEnd(false);
     });
   }, [session, onEnd, onLoggedOut]);
 
   useEffect(() => {
     if (session.isConnected) wasConnected.current = true;
-    else if (wasConnected.current) onEnd();
+    else if (wasConnected.current) onEnd(true);
   }, [session.isConnected, onEnd]);
 
   return (
     <AgentSessionProvider session={session}>
       <CallSetup />
-      <main className="grid h-svh grid-cols-1 place-content-center">
-        <ViewController />
-      </main>
-      <StartAudioButton label="Start Audio" />
+      <CallView />
+      <StartAudioButton label="Play the assistant's voice" />
     </AgentSessionProvider>
   );
 }

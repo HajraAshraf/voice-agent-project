@@ -2,23 +2,36 @@
 
 import { type FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import {
+  ArrowRightIcon,
+  CircleNotchIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
+import { initials } from '@/lib/format';
+import { cn } from '@/lib/shadcn/utils';
 
 // The seeded demo customers (backend/app/seed.py). Shown so anyone trying the project can log in.
 const DEMO_PASSWORD = 'voice-demo';
 const DEMO_ACCOUNTS = [
-  { email: 'priya@example.com', about: 'a laptop on its way' },
-  { email: 'rahul@example.com', about: 'headphones delivered, a phone case not shipped' },
-  { email: 'aisha@example.com', about: 'an old delivery and a cancelled order' },
+  { name: 'Priya Sharma', email: 'priya@example.com', about: 'Laptop on its way' },
+  { name: 'Rahul Verma', email: 'rahul@example.com', about: 'Delivered, plus one not shipped' },
+  { name: 'Aisha Khan', email: 'aisha@example.com', about: 'Old delivery, one cancelled' },
 ];
 
-const inputClass =
-  'border-input bg-background focus-visible:ring-ring h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2';
+const inputClass = cn(
+  'bg-card text-foreground placeholder:text-muted-foreground/70 h-11 w-full rounded-lg border px-3.5 text-[15px] shadow-xs outline-none transition',
+  'border-input hover:border-foreground/25 focus-visible:border-primary focus-visible:ring-primary/15 focus-visible:ring-4',
+  'aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/15'
+);
 
 export function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -39,11 +52,11 @@ export function LoginForm() {
       }
       setError(
         response.status === 401
-          ? 'Wrong email or password.'
-          : 'Something went wrong. Is the backend running?'
+          ? 'That email and password don’t match an account.'
+          : 'We couldn’t sign you in just now. Please try again.'
       );
     } catch {
-      setError('Something went wrong. Is the backend running?');
+      setError('We couldn’t sign you in just now. Please try again.');
     }
     setBusy(false);
   }
@@ -55,67 +68,147 @@ export function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-sm">
-      <h1 className="text-foreground text-xl font-semibold">Log in</h1>
-      <p className="text-muted-foreground pt-1 text-sm">
-        to talk to customer support about your orders.
-      </p>
+    <div className="flex flex-col gap-8">
+      <div>
+        <h1 className="text-foreground text-[28px] leading-tight font-semibold tracking-tight">
+          Sign in to get help
+        </h1>
+        <p className="text-muted-foreground pt-2 text-[15px] leading-relaxed">
+          Talk to our support assistant about your orders, deliveries and tracking.
+        </p>
+      </div>
 
-      <form onSubmit={onSubmit} className="flex flex-col gap-4 pt-6">
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Email
+      <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate={false}>
+        <div className="flex flex-col gap-2">
+          <label htmlFor="email" className="text-foreground text-sm font-medium">
+            Email address
+          </label>
           <input
+            id="email"
             type="email"
             name="email"
             autoComplete="email"
+            placeholder="you@example.com"
             required
             value={email}
+            aria-invalid={error ? true : undefined}
             onChange={(event) => setEmail(event.target.value)}
             className={inputClass}
           />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Password
-          <input
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className={inputClass}
-          />
-        </label>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label htmlFor="password" className="text-foreground text-sm font-medium">
+            Password
+          </label>
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              autoComplete="current-password"
+              placeholder="Your password"
+              required
+              value={password}
+              aria-invalid={error ? true : undefined}
+              onChange={(event) => setPassword(event.target.value)}
+              className={cn(inputClass, 'pr-11')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((shown) => !shown)}
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-primary/30 absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg outline-none focus-visible:ring-2"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? <EyeSlashIcon size={18} /> : <EyeIcon size={18} />}
+            </button>
+          </div>
+        </div>
+
         {error && (
-          <p role="alert" className="text-destructive text-sm">
+          <p
+            role="alert"
+            className="border-destructive/25 bg-destructive/8 text-destructive flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm"
+          >
+            <WarningCircleIcon size={18} weight="fill" className="mt-px shrink-0" />
             {error}
           </p>
         )}
-        <Button type="submit" size="lg" disabled={busy} className="rounded-full">
-          {busy ? 'Logging in…' : 'Log in'}
+
+        <Button
+          type="submit"
+          disabled={busy}
+          className="h-11 rounded-lg text-[15px] font-semibold shadow-sm"
+        >
+          {busy ? (
+            <>
+              <CircleNotchIcon className="animate-spin" weight="bold" />
+              Signing in…
+            </>
+          ) : (
+            <>
+              Sign in
+              <ArrowRightIcon weight="bold" />
+            </>
+          )}
         </Button>
       </form>
 
-      <div className="border-border mt-8 rounded-lg border p-4 text-sm">
-        <p className="font-medium">Demo accounts</p>
-        <p className="text-muted-foreground pt-1">
-          Password <code className="font-mono">{DEMO_PASSWORD}</code>. Click one to fill it in.
-        </p>
-        <ul className="flex flex-col gap-1 pt-3">
-          {DEMO_ACCOUNTS.map((account) => (
-            <li key={account.email}>
-              <button
-                type="button"
-                onClick={() => fillDemoAccount(account.email)}
-                className="hover:bg-muted w-full rounded-md px-2 py-1.5 text-left"
-              >
-                <span className="font-mono text-xs">{account.email}</span>
-                <span className="text-muted-foreground block text-xs">{account.about}</span>
-              </button>
-            </li>
-          ))}
+      <section aria-labelledby="demo-accounts" className="flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <span className="bg-border h-px flex-1" />
+          <h2
+            id="demo-accounts"
+            className="text-muted-foreground text-xs font-medium tracking-wide uppercase"
+          >
+            Demo accounts
+          </h2>
+          <span className="bg-border h-px flex-1" />
+        </div>
+        <ul className="bg-card divide-border overflow-hidden rounded-xl border shadow-xs">
+          {DEMO_ACCOUNTS.map((account) => {
+            const selected = email === account.email;
+            return (
+              <li key={account.email} className="border-border not-last:border-b">
+                <button
+                  type="button"
+                  onClick={() => fillDemoAccount(account.email)}
+                  aria-pressed={selected}
+                  className={cn(
+                    'hover:bg-muted/70 focus-visible:bg-muted/70 flex w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none',
+                    selected && 'bg-accent hover:bg-accent'
+                  )}
+                >
+                  <span className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
+                    {initials(account.name)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="text-foreground block truncate text-sm font-medium">
+                      {account.name}
+                    </span>
+                    <span className="text-muted-foreground block truncate text-xs">
+                      {account.about}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      'text-xs font-medium',
+                      selected ? 'text-primary' : 'text-muted-foreground'
+                    )}
+                  >
+                    {selected ? 'Selected' : 'Use'}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
-      </div>
+        <p className="text-muted-foreground text-center text-xs">
+          Every demo account uses the password{' '}
+          <code className="text-foreground font-mono">{DEMO_PASSWORD}</code>
+        </p>
+      </section>
     </div>
   );
 }
