@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     # The agent registers under this name too (lk agent dev reads the same variable),
     # so the backend's calls reach the running agent and not some other copy.
     livekit_agent_deployment: str
+    # The agent sends this with every tool request, so only the agent can act on a call.
+    # Make one with: openssl rand -hex 32
+    agent_api_key: str
 
     session_days: int = 7
     call_token_minutes: int = 15

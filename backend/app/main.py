@@ -5,13 +5,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import auth, calls, orders
+from app import agent_tools, auth, calls, orders
 from app.database import get_session
 
 app = FastAPI(title="Voice support agent API")
 app.include_router(auth.router)
 app.include_router(orders.router)
 app.include_router(calls.router)
+app.include_router(agent_tools.router)
 
 
 @app.get("/health")

@@ -1,6 +1,7 @@
 from httpx import AsyncClient
 
 TEST_SECRET = "test-secret-that-is-long-enough-for-hs256"
+TEST_AGENT_KEY = "test-agent-key"
 DEMO_PASSWORD = "voice-demo"
 
 

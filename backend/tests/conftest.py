@@ -10,7 +10,7 @@ from pathlib import Path
 import psycopg
 from dotenv import dotenv_values
 
-from tests.helpers import TEST_SECRET
+from tests.helpers import TEST_AGENT_KEY, TEST_SECRET
 
 BACKEND = Path(__file__).resolve().parents[1]
 TEST_DATABASE = "voice_agent_test"
@@ -29,6 +29,7 @@ def _use_test_settings() -> None:
         LIVEKIT_API_KEY="test-key",
         LIVEKIT_API_SECRET=TEST_SECRET,
         LIVEKIT_AGENT_DEPLOYMENT="test-deployment",
+        AGENT_API_KEY=TEST_AGENT_KEY,
     )
 
     # Start from an empty database each run, built by the same migrations as the real one.

@@ -2,15 +2,18 @@
 
 import json
 import uuid
+from datetime import datetime
+from typing import Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, status
 from livekit import api
 from pydantic import BaseModel
+from sqlalchemy import select
 
 from app.auth import CurrentCustomer
 from app.config import settings
 from app.database import SessionDep
-from app.models import Call
+from app.models import Call, ToolCall
 
 router = APIRouter(prefix="/calls", tags=["calls"])
 
@@ -68,3 +71,27 @@ async def start_call(customer: CurrentCustomer, session: SessionDep) -> CallStar
         room_name=call.room_name,
         call_id=call.id,
     )
+
+
+class ToolCallOut(BaseModel):
+    tool: str
+    arguments: dict[str, Any]
+    succeeded: bool
+    summary: str
+    error: str | None
+    duration_ms: int
+    created_at: datetime
+
+
+@router.get("/{call_id}/tool-calls")
+async def call_tool_calls(
+    call_id: uuid.UUID, customer: CurrentCustomer, session: SessionDep
+) -> list[ToolCallOut]:
+    """What the agent did during one of your calls, oldest first."""
+    call = await session.get(Call, call_id)
+    if call is None or call.customer_id != customer.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such call")
+    tool_calls = await session.scalars(
+        select(ToolCall).where(ToolCall.call_id == call_id).order_by(ToolCall.created_at)
+    )
+    return [ToolCallOut.model_validate(row, from_attributes=True) for row in tool_calls]
