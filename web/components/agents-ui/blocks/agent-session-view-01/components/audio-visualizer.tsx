@@ -91,6 +91,9 @@ export function AudioVisualizer({
   type,
   config,
   className,
+  // Only the tile layout uses this. Taken out so it isn't passed on to an HTML element.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  isChatOpen,
   ...props
 }: AudioVisualizerProps) {
   const { state, audioTrack } = useVoiceAssistant();

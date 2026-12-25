@@ -19,13 +19,14 @@ function WelcomeImage() {
 }
 
 interface WelcomeViewProps {
-  onStartCall?: () => void;
-  disabled?: boolean;
+  /** The logged-in customer's full name. */
+  name: string;
+  onStartCall: () => void;
 }
 
 export const WelcomeView = ({
+  name,
   onStartCall,
-  disabled,
   ref,
 }: React.ComponentProps<'div'> & WelcomeViewProps) => {
   return (
@@ -33,22 +34,21 @@ export const WelcomeView = ({
       <section className="bg-background flex flex-col items-center justify-center text-center">
         <WelcomeImage />
 
-        <h1 className="text-foreground text-xl font-semibold">Customer support</h1>
+        <h1 className="text-foreground text-xl font-semibold">Hi {name.split(' ')[0]}</h1>
         <p className="text-muted-foreground max-w-prose pt-1 leading-6">
-          Ask about an order, a refund or our policies.
+          Talk to customer support about an order, a refund or our policies.
         </p>
 
         <Button
           size="lg"
           onClick={onStartCall}
-          disabled={disabled}
           className="mt-6 w-64 rounded-full font-mono text-xs font-bold tracking-wider uppercase"
         >
-          Start conversation
+          Start call
         </Button>
-        {disabled && (
-          <p className="text-muted-foreground pt-3 text-xs">Calls aren&apos;t connected yet.</p>
-        )}
+        <p className="text-muted-foreground pt-3 text-xs">
+          Your browser will ask to use your microphone.
+        </p>
       </section>
     </div>
   );

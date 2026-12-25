@@ -2,7 +2,7 @@
 
 An AI customer support agent you talk to in the browser. It will answer questions from a knowledge base and act on orders: tracking, cancelling and refunding.
 
-**Status:** you can talk to the agent in LiveKit's test console, and the backend has demo customers, login and call passes. The agent can't look up orders yet, and the web page isn't connected to it. See the [roadmap](#roadmap).
+**Status:** log in on the web page, press Start call and talk to the agent, with a live transcript. The agent can't look up orders yet. See the [roadmap](#roadmap).
 
 ## How it fits together
 
@@ -37,7 +37,7 @@ uv run uvicorn app.main:app --reload
 
 `app.seed` loads the demo customers and orders. Run it again any time to reset them: order dates are counted back from today, so Priya's laptop was always ordered "last week".
 
-Web app, then open http://localhost:3000:
+Web app, then open http://localhost:3000 and log in with a [demo account](#demo-accounts):
 
 ```bash
 cd web
@@ -47,6 +47,8 @@ pnpm install
 pnpm dev
 ```
 
+The web app passes every `/api/*` request on to the backend, so the browser only talks to `localhost:3000` and the login cookie just works. Set `BACKEND_URL` if the backend isn't on `http://localhost:8000`.
+
 Agent, once the LiveKit keys are in `.env`:
 
 ```bash
@@ -54,13 +56,13 @@ cd agent
 uv run --env-file ../.env lk agent dev --legacy-auth
 ```
 
-It prints an **Agent console** link. Open that in a browser where you're signed in to LiveKit, and you can talk to the agent. `--legacy-auth` uses the keys in `.env`, so the tool itself needs no sign-in.
+Calls from the web page now reach it. It also prints an **Agent console** link: open that in a browser where you're signed in to LiveKit to talk to the agent without logging in. `--legacy-auth` uses the keys in `.env`, so the tool itself needs no sign-in.
 
 The agent registers under the name in `LIVEKIT_AGENT_DEPLOYMENT` (`dev-local` in `.env.example`), and the backend sends calls to that same name. Keep it set, so the two always find each other and the console link stays the same between restarts.
 
 ## Demo accounts
 
-Every demo customer's password is `voice-demo`.
+Every demo customer's password is `voice-demo`. The login page lists them too, and clicking one fills it in.
 
 | Email | Orders |
 | --- | --- |
@@ -68,7 +70,7 @@ Every demo customer's password is `voice-demo`.
 | rahul@example.com | 318460: headphones delivered 10 days ago. 318547: a phone case, not shipped yet |
 | aisha@example.com | 207315: an induction cooktop delivered 45 days ago. 207388: an air fryer, cancelled |
 
-To try the backend by hand, open http://localhost:8000/docs, use **POST /auth/login** with one of these, then **GET /orders** or **POST /calls**. A call returns a pass for a new LiveKit room that only that customer can join, and the agent is sent to the room with the call's ID.
+Each Start call opens a new call, in a new LiveKit room that only that customer can join. To try the backend by hand, open http://localhost:8000/docs, use **POST /auth/login** with one of these, then **GET /orders** or **POST /calls**. A call returns a pass for a new LiveKit room that only that customer can join, and the agent is sent to the room with the call's ID.
 
 ## Check it
 
@@ -89,13 +91,14 @@ The backend tests use their own database, `voice_agent_test`, in the local Postg
 - The database is on port 5434, because other PostgreSQL installs often take 5432 and 5433.
 - Login is a cookie that page scripts can't read. Only a hash of it is stored, and passwords are stored as Argon2 hashes.
 - A call pass is signed by the backend and lasts 15 minutes. The browser can read it but not change it, so it holds IDs only, and the agent can trust them. The backend ignores any room, identity or agent the browser asks for.
+- The page checks the login on the server before it's sent, so a logged-out visitor never sees the call page. Opening the page doesn't start a call: only Start call does.
 
 ## Roadmap
 
 - [x] Project skeleton
 - [x] An agent you can talk to
 - [x] Demo customers and orders, login, and call tokens
-- [ ] Live conversation and transcript on the web page
+- [x] Live conversation and transcript on the web page
 - [ ] Order status by voice, with a log of every tool call
 - [ ] Cancellations with confirmation, and refunds
 - [ ] Answers from uploaded PDFs, and memory across calls

@@ -4,10 +4,6 @@ import { useTheme } from 'next-themes';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAgent, useSessionContext } from '@livekit/components-react';
 import { AgentSessionView_01 } from '@/components/agents-ui/blocks/agent-session-view-01';
-import { WelcomeView } from '@/components/app/welcome-view';
-
-const MotionWelcomeView = motion.create(WelcomeView);
-const MotionSessionView = motion.create(AgentSessionView_01);
 
 const VIEW_MOTION_PROPS = {
   variants: {
@@ -25,20 +21,26 @@ const VIEW_MOTION_PROPS = {
     duration: 0.5,
     ease: 'linear',
   },
-};
+} as const;
+
+const MotionSessionView = motion.create(AgentSessionView_01);
 
 export function ViewController() {
-  const { isConnected, start } = useSessionContext();
+  const { isConnected } = useSessionContext();
   const agent = useAgent();
   const { resolvedTheme } = useTheme();
 
   return (
     <AnimatePresence mode="wait">
-      {/* Welcome view */}
       {!isConnected && (
-        <MotionWelcomeView key="welcome" {...VIEW_MOTION_PROPS} onStartCall={start} />
+        <motion.p
+          key="connecting"
+          {...VIEW_MOTION_PROPS}
+          className="shimmer shimmer-duration-2000 text-muted-foreground text-sm"
+        >
+          Connecting your call…
+        </motion.p>
       )}
-      {/* Session view */}
       {isConnected && (
         <MotionSessionView
           key="session-view"
@@ -53,6 +55,7 @@ export function ViewController() {
             camera: false,
             screenShare: false,
           }}
+          defaultChatOpen
           isPreConnectBufferEnabled={true}
           themeMode={resolvedTheme === 'dark' ? 'dark' : 'light'}
           className="fixed inset-0"

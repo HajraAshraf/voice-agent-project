@@ -162,6 +162,12 @@ export interface AgentSessionView_01Props {
    * @default { type: 'bar' }
    */
   audioVisualizer?: AudioVisualizerConfig;
+  /**
+   * Whether the transcript is showing when the view first appears.
+   *
+   * @default false
+   */
+  defaultChatOpen?: boolean;
   /** Optional class name merged onto the outer `<section>` container. */
   className?: string;
   /** Called when the user clicks the leave control, in addition to ending the session. */
@@ -174,6 +180,7 @@ export function AgentSessionView_01({
   isPreConnectBufferEnabled = true,
   audioVisualizer = { type: 'bar' },
   themeMode,
+  defaultChatOpen = false,
   onDisconnect,
   ref,
   className,
@@ -181,7 +188,7 @@ export function AgentSessionView_01({
 }: React.ComponentProps<'section'> & AgentSessionView_01Props) {
   const session = useSessionContext();
   const { messages } = useSessionMessages(session);
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(defaultChatOpen);
   const { state: agentState } = useAgent();
 
   const finalControls = {
