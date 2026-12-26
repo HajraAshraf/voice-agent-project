@@ -4,6 +4,8 @@ An AI customer support agent you talk to in the browser. It will answer question
 
 **Status:** sign in on the web page, start a call and ask where your order is. The agent looks it up, answers out loud, and every lookup is logged and shown on screen. It can't cancel or refund yet. See the [roadmap](#roadmap).
 
+**Live demo:** coming soon. Sign in with one of the [demo accounts](#demo-accounts). Demo calls last up to 3 minutes.
+
 ## How it fits together
 
 | Folder | Job | Built with |
@@ -78,6 +80,47 @@ Each Start voice call opens a new call, in a new LiveKit room that only that cus
 
 Things to try on a call as Priya: "Where's my laptop?", "Which courier has it?", and "What about order 318460?" (Rahul's, so the agent says it can't find it on her account).
 
+## Deploy it
+
+The public demo runs on four free tiers. The web app forwards `/api/*` to the backend, so the login cookie stays on the web app's own domain.
+
+| Part | Host | Set up from |
+| --- | --- | --- |
+| `web/` | Vercel | The Vercel dashboard |
+| `backend/` | Render (free web service) | `render.yaml` and `backend/Dockerfile` |
+| Database | Neon (PostgreSQL with pgvector) | The Neon dashboard |
+| `agent/` | LiveKit Cloud agent hosting | `agent/Dockerfile`, with `lk agent create` |
+
+Type every secret into the host's own dashboard or CLI, never into a committed file. Do the steps in this order:
+
+1. **Neon.** Create a project (region: AWS Singapore) and copy its direct connection string. Change the start from `postgresql://` to `postgresql+psycopg://` and keep `?sslmode=require`. That's `DATABASE_URL`.
+2. **Render.** New → Blueprint → this repository. Render reads `render.yaml`, which deploys from `main`, and asks for:
+   - `DATABASE_URL` from step 1
+   - `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` from your LiveKit project
+
+   Render makes `AGENT_API_KEY` itself; copy it from the service's Environment page for step 4. When the deploy finishes, `https://<your-service>.onrender.com/health` should show `"status": "ok"`. The container brings the database up to date each time it starts.
+3. **Demo data.** On GitHub, go to Settings → Secrets and variables → Actions and add `DATABASE_URL`. Then go to Actions → Reset demo data → Run workflow. It runs again every Monday, so order dates stay recent. GitHub pauses scheduled workflows after 60 days without commits; run it by hand then.
+4. **LiveKit agent.** In `agent/`, create `.env.production` (ignored by git) with two lines:
+
+   ```
+   AGENT_API_KEY=<the value from Render>
+   BACKEND_URL=https://<your-service>.onrender.com
+   ```
+
+   Then run `lk agent create`. It offers to load that file as the agent's secrets, builds `agent/Dockerfile` on LiveKit Cloud, and writes `livekit.toml`, which holds IDs only and should be committed. Later releases are `lk agent deploy`. Change secrets with `lk agent update-secrets --secrets-file .env.production`.
+5. **Vercel.** Import the repository, set the root directory to `web` and add `BACKEND_URL=https://<your-service>.onrender.com`. Rename the project to choose the link, for example `meridian-support.vercel.app`.
+6. **Keep the backend awake.** Render's free tier sleeps after 15 idle minutes and takes about a minute to wake. A free UptimeRobot monitor on `/health` every 5 minutes keeps it awake most of the time.
+
+The hosted agent registers as LiveKit's `production` deployment, which the backend calls when `LIVEKIT_AGENT_DEPLOYMENT` is empty. Your local `.env` keeps `dev-local`, so `lk agent dev` on your machine never takes calls from the public site.
+
+**Limits.** The free LiveKit plan includes only about an hour of speech and AI model use a month, so the backend limits calls. Change these in Render's environment:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `MAX_CALL_SECONDS` | 180 | The agent warns 30 seconds before the end, then says goodbye and hangs up. |
+| `CALLS_PER_CUSTOMER_PER_DAY` | 3 | Calls one demo account can start per day (UTC). |
+| `CALLS_PER_DAY` | 10 | Calls the whole site can start per day (UTC). |
+
 ## Check it
 
 The backend tests use their own database, `voice_agent_test`, in the local PostgreSQL, so start that first. Your demo data isn't touched.
@@ -100,6 +143,7 @@ The backend tests use their own database, `voice_agent_test`, in the local Postg
 - The page checks the login on the server before it's sent, so a logged-out visitor never sees the call page. Opening the page doesn't start a call: only Start voice call does.
 - The agent's tools take an order number however speech-to-text writes it ("451 792", "4-5-1-7-9-2"). An order that isn't the caller's gets the same answer as one that doesn't exist, so the agent can't confirm that someone else's order number is real.
 - When a call ends, the agent tells the backend, and no tool can be used on that call afterwards.
+- Calls have a time limit and a daily limit (see [Deploy it](#deploy-it)). The call page counts down the time left, and a refused call says why. Calls from LiveKit's own console have no time limit.
 - The store is called Meridian, a made-up name. Change it in `web/lib/brand.ts`.
 
 ## Roadmap

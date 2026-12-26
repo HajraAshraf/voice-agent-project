@@ -1,0 +1,36 @@
+# Render Blueprint for the backend API: Render dashboard → New → Blueprint → this repo.
+# Values marked sync: false are typed into Render's dashboard, never stored in git.
+services:
+  - type: web
+    name: meridian-support-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    # Only redeploy when the backend changes.
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: DATABASE_URL # Neon connection string, starting postgresql+psycopg://
+        sync: false
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      # Render makes a random one. Copy it into the LiveKit agent's secrets too.
+      - key: AGENT_API_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: MAX_CALL_SECONDS
+        value: "180"
+      - key: CALLS_PER_CUSTOMER_PER_DAY
+        value: "3"
+      - key: CALLS_PER_DAY
+        value: "10"
