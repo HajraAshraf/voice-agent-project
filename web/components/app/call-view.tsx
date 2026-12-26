@@ -68,7 +68,12 @@ function useCallTimer(connected: boolean) {
   return startedAt === null ? 0 : Math.max(0, Math.floor((now - startedAt) / 1000));
 }
 
-export function CallView() {
+interface CallViewProps {
+  /** The agent hangs up after this many seconds; null until the backend has said. */
+  maxCallSeconds: number | null;
+}
+
+export function CallView({ maxCallSeconds }: CallViewProps) {
   const session = useSessionContext();
   const { messages } = useSessionMessages(session);
   const agent = useAgent();
@@ -87,6 +92,7 @@ export function CallView() {
   const connected = session.isConnected;
   const agentReady = connected && agent.isConnected;
   const visualizerState: AgentState = agentReady ? agent.state : 'connecting';
+  const secondsLeft = maxCallSeconds === null ? null : Math.max(0, maxCallSeconds - seconds);
 
   return (
     <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 sm:px-6 lg:h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:py-8">
@@ -109,9 +115,21 @@ export function CallView() {
               {connected ? 'On call' : 'Connecting'}
             </span>
           </div>
-          <span className="text-muted-foreground font-mono text-sm tabular-nums">
-            {formatDuration(seconds)}
-          </span>
+          {secondsLeft === null ? (
+            <span className="text-muted-foreground font-mono text-sm tabular-nums">
+              {formatDuration(seconds)}
+            </span>
+          ) : (
+            <span
+              className={cn(
+                'font-mono text-sm tabular-nums',
+                secondsLeft <= 30 ? 'text-warning font-medium' : 'text-muted-foreground'
+              )}
+              title="Demo calls have a time limit"
+            >
+              {formatDuration(secondsLeft)} left
+            </span>
+          )}
         </div>
 
         <div className="flex flex-col items-center gap-5 px-6 pt-8 pb-6">
@@ -149,6 +167,15 @@ export function CallView() {
             onDisconnect={session.end}
             className="w-full"
           />
+          {maxCallSeconds !== null && (
+            <p className="text-muted-foreground -mt-1 text-xs">
+              Demo calls end after{' '}
+              {maxCallSeconds % 60 === 0
+                ? `${maxCallSeconds / 60} minute${maxCallSeconds === 60 ? '' : 's'}`
+                : `${maxCallSeconds} seconds`}
+              .
+            </p>
+          )}
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col border-t">

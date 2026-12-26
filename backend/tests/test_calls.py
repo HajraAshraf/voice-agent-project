@@ -59,7 +59,9 @@ async def test_pass_sends_the_agent_with_the_call_id(client, demo):
     assert json.loads(dispatch["metadata"]) == {
         "call_id": body["call_id"],
         "customer_id": str(priya.id),
+        "max_call_seconds": 180,
     }
+    assert body["max_call_seconds"] == 180
 
 
 async def test_call_is_recorded_for_the_customer(client, demo):

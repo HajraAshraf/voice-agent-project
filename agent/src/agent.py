@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import uuid
@@ -63,9 +64,9 @@ order system just now and suggest trying again in a moment.
 """
 
 
-def call_details(metadata: str) -> dict[str, str]:
-    """The IDs the backend put in the call pass. Calls started from LiveKit's own test
-    console have none, so this returns an empty dict for those."""
+def call_details(metadata: str) -> dict[str, Any]:
+    """The IDs and limits the backend put in the call pass. Calls started from LiveKit's own
+    test console have none, so this returns an empty dict for those."""
     try:
         details = json.loads(metadata) if metadata else {}
     except json.JSONDecodeError:
@@ -75,6 +76,29 @@ def call_details(metadata: str) -> dict[str, str]:
 
 
 ACTIVITY_TOPIC = "support.activity"
+
+# Said near and at the end of a call that reaches the demo's time limit.
+TIME_WARNING = "Just so you know, this demo call ends in about thirty seconds."
+TIME_UP = "We've reached the time limit for this demo call. Thanks for calling, goodbye!"
+WARNING_SECONDS = 30
+
+
+async def end_at_time_limit(ctx: JobContext, session: AgentSession, limit: int) -> None:
+    """Warn the customer shortly before the limit, then say goodbye and close the room.
+
+    Closing the room hangs up the customer too, and ends this job, which runs the shutdown
+    callbacks (so the backend marks the call ended).
+    """
+    warn_after = max(limit - WARNING_SECONDS, 0)
+    await asyncio.sleep(warn_after)
+    if limit > WARNING_SECONDS:
+        session.say(TIME_WARNING)
+    await asyncio.sleep(limit - warn_after)
+    logger.info("call reached its time limit", extra={"limit_seconds": limit})
+    try:
+        await session.say(TIME_UP, allow_interruptions=False).wait_for_playout()
+    finally:
+        await ctx.delete_room()
 
 
 class SupportAgent(Agent):
@@ -169,6 +193,17 @@ async def handle_call(ctx: JobContext) -> None:
         ctx.add_shutdown_callback(on_shutdown)
 
     await session.start(agent=SupportAgent(ctx.room, backend), room=ctx.room)
+
+    # Start counting before the greeting, so the limit matches the timer on the customer's screen.
+    limit = call.get("max_call_seconds")
+    if isinstance(limit, int) and limit > 0:
+        timer = asyncio.create_task(end_at_time_limit(ctx, session, limit))
+
+        async def stop_timer() -> None:
+            timer.cancel()
+
+        ctx.add_shutdown_callback(stop_timer)
+
     await session.say(GREETING)
 
 
