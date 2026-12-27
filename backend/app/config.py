@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -11,6 +12,37 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     database_url: str
+
+    livekit_url: str
+    livekit_api_key: str
+    livekit_api_secret: str
+    livekit_agent_name: str = "support-agent"
+    # The agent registers under this name too (lk agent dev reads the same variable),
+    # so the backend's calls reach the running agent and not some other copy.
+    # Leave it empty in production: empty means LiveKit Cloud's "production" deployment.
+    livekit_agent_deployment: str = ""
+    # The agent sends this with every tool request, so only the agent can act on a call.
+    # Make one with: openssl rand -hex 32
+    agent_api_key: str
+
+    # Limits for the public demo, because every call minute uses paid speech and AI models.
+    # The agent hangs up at max_call_seconds. Days are counted from midnight UTC.
+    max_call_seconds: int = 180
+    calls_per_customer_per_day: int = 3
+    calls_per_day: int = 10
+
+    session_days: int = 7
+    call_token_minutes: int = 15
+    # Browsers only send a Secure cookie over HTTPS, so this is off for localhost.
+    cookie_secure: bool = False
+
+    @property
+    def session_lifetime(self) -> timedelta:
+        return timedelta(days=self.session_days)
+
+    @property
+    def call_token_lifetime(self) -> timedelta:
+        return timedelta(minutes=self.call_token_minutes)
 
 
 settings = Settings()

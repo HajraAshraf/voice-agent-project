@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-width="6" stroke-linecap="round">
-  <style>path { stroke: #111 } @media (prefers-color-scheme: dark) { path { stroke: #fff } }</style>
-  <path d="M12 24v16M22 8v48M32 16v32M42 24v16M52 20v24" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="9" fill="#4338ca"/>
+  <path d="M11.5 12V11a4.5 4.5 0 0 1 9 0v1" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+  <path d="M9 13.5h14l-1.1 10.2a2 2 0 0 1-2 1.8h-7.8a2 2 0 0 1-2-1.8L9 13.5Z" fill="#fff" fill-opacity=".2" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M13 18.5v2M16 17v5M19 18.5v2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
 </svg>

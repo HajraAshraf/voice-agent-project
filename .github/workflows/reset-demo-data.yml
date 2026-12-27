@@ -1,0 +1,30 @@
+# Keeps the hosted demo believable: the seed counts order dates back from today, so
+# "out for delivery today" stays true. Runs every Monday, or from the Actions tab.
+# Needs one repository secret: DATABASE_URL (the Neon connection string).
+name: Reset demo data
+
+on:
+  schedule:
+    - cron: "30 0 * * 1" # Mondays 00:30 UTC
+  workflow_dispatch:
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # The settings require these, but migrations and the seed never use them.
+      LIVEKIT_URL: wss://unused.invalid
+      LIVEKIT_API_KEY: unused
+      LIVEKIT_API_SECRET: unused
+      AGENT_API_KEY: unused
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --no-dev
+      # Safe on a database that is already up to date, and creates the tables on a new one.
+      - run: uv run --no-dev alembic upgrade head
+      - run: uv run --no-dev python -m app.seed

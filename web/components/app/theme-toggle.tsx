@@ -1,59 +1,48 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 import { MonitorIcon, MoonIcon, SunIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/shadcn/utils';
 
-interface ThemeToggleProps {
-  className?: string;
-}
+const OPTIONS = [
+  { value: 'light', label: 'Light theme', icon: SunIcon },
+  { value: 'dark', label: 'Dark theme', icon: MoonIcon },
+  { value: 'system', label: 'Match system theme', icon: MonitorIcon },
+] as const;
 
-export function ThemeToggle({ className }: ThemeToggleProps) {
+export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
+  // The saved theme is only known in the browser, so render no selection on the server.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   return (
     <div
-      className={cn(
-        'text-foreground bg-background flex w-full flex-row justify-end divide-x overflow-hidden rounded-full border',
-        className
-      )}
+      role="radiogroup"
+      aria-label="Colour theme"
+      className={cn('bg-muted/70 flex items-center gap-0.5 rounded-full border p-0.5', className)}
     >
-      <span className="sr-only">Color scheme toggle</span>
-      <button type="button" onClick={() => setTheme('dark')} className="cursor-pointer p-1 pl-1.5">
-        <span className="sr-only">Enable dark color scheme</span>
-        <MoonIcon
-          suppressHydrationWarning
-          size={16}
-          weight="bold"
-          className={cn(theme !== 'dark' && 'opacity-25')}
-        />
-      </button>
-      <button
-        type="button"
-        onClick={() => setTheme('light')}
-        className="cursor-pointer px-1.5 py-1"
-      >
-        <span className="sr-only">Enable light color scheme</span>
-        <SunIcon
-          suppressHydrationWarning
-          size={16}
-          weight="bold"
-          className={cn(theme !== 'light' && 'opacity-25')}
-        />
-      </button>
-      <button
-        type="button"
-        onClick={() => setTheme('system')}
-        className="cursor-pointer p-1 pr-1.5"
-      >
-        <span className="sr-only">Enable system color scheme</span>
-        <MonitorIcon
-          suppressHydrationWarning
-          size={16}
-          weight="bold"
-          className={cn(theme !== 'system' && 'opacity-25')}
-        />
-      </button>
+      {OPTIONS.map(({ value, label, icon: Icon }) => {
+        const active = mounted && theme === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={label}
+            title={label}
+            onClick={() => setTheme(value)}
+            className={cn(
+              'text-muted-foreground hover:text-foreground flex size-7 items-center justify-center rounded-full transition-colors',
+              active && 'bg-card text-foreground shadow-xs'
+            )}
+          >
+            <Icon size={14} weight="bold" />
+          </button>
+        );
+      })}
     </div>
   );
 }
