@@ -4,6 +4,9 @@ The agent never touches the database. It sends each tool request here with the c
 and the backend works out the customer from the call, so the language model can only ever
 see that customer's own orders, whatever order number it asks for. Every request is written
 to the tool_calls table, whether it worked or not.
+
+The agent also reads its memory of the customer here at the start of a call, and leaves a
+short summary at the end.
 """
 
 import logging
@@ -13,18 +16,19 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.database import SessionDep
-from app.models import Call, Order, OrderStatus, ToolCall
+from app.knowledge.search import search
+from app.models import Call, Customer, Order, OrderStatus, ToolCall
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +161,35 @@ async def get_order(
     )
 
 
+class QuestionArguments(BaseModel):
+    question: str = Field(min_length=2, max_length=300)
+
+
+async def search_help(
+    session: AsyncSession, _customer_id: uuid.UUID, args: QuestionArguments
+) -> ToolOutcome:
+    """Passages from the store's policy documents that answer the question, each with where
+    it came from. The same for every customer: policies aren't personal."""
+    found = await search(session, args.question)
+    asked = args.question if len(args.question) <= 60 else args.question[:57] + "..."
+    if not found:
+        return ToolOutcome(
+            result={
+                "passages": [],
+                "note": "Nothing in the store policies answers this. Say you don't know, "
+                "and don't guess.",
+            },
+            summary=f"Searched store policies: “{asked}” (nothing relevant)",
+        )
+    titles = list(dict.fromkeys(passage.title for passage in found))
+    return ToolOutcome(
+        result={
+            "passages": [{"source": passage.source, "text": passage.text} for passage in found]
+        },
+        summary=f"Searched store policies: “{asked}” ({', '.join(titles)})",
+    )
+
+
 @dataclass
 class Tool:
     arguments: type[BaseModel]
@@ -166,6 +199,7 @@ class Tool:
 TOOLS: dict[str, Tool] = {
     "list_orders": Tool(NoArguments, list_orders),
     "get_order": Tool(OrderNumberArguments, get_order),
+    "search_help": Tool(QuestionArguments, search_help),
 }
 
 
@@ -233,16 +267,70 @@ async def run_tool(tool: str, body: ToolRequest, session: SessionDep) -> ToolRes
     return response
 
 
+# How much of the past the agent is reminded of at the start of a call.
+MEMORY_CALLS = 3
+MEMORY_DAYS = 30
+SUMMARY_CHARACTERS = 500
+
+
+class EarlierCall(BaseModel):
+    date: str
+    summary: str
+
+
+class CallContext(BaseModel):
+    first_name: str
+    earlier_calls: list[EarlierCall]
+
+
+@router.get("/calls/{call_id}/context", dependencies=[Depends(require_agent)])
+async def call_context(call_id: uuid.UUID, session: SessionDep) -> CallContext:
+    """What the agent knows about the caller before they speak: their first name, and short
+    summaries of their last few calls. Summaries the customer cleared are gone for good."""
+    call = await session.get(Call, call_id)
+    if call is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such call")
+    customer = await session.get(Customer, call.customer_id)
+    assert customer is not None  # calls.customer_id is a foreign key
+    earlier = await session.scalars(
+        select(Call)
+        .where(
+            Call.customer_id == call.customer_id,
+            Call.id != call.id,
+            Call.summary.is_not(None),
+            Call.created_at >= datetime.now(UTC) - timedelta(days=MEMORY_DAYS),
+        )
+        .order_by(Call.created_at.desc())
+        .limit(MEMORY_CALLS)
+    )
+    return CallContext(
+        first_name=customer.name.split()[0],
+        earlier_calls=[
+            EarlierCall(date=past.created_at.date().isoformat(), summary=past.summary or "")
+            for past in earlier
+        ],
+    )
+
+
+class CallEnded(BaseModel):
+    summary: str | None = None
+
+
 @router.post(
     "/calls/{call_id}/ended",
     dependencies=[Depends(require_agent)],
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def call_ended(call_id: uuid.UUID, session: SessionDep) -> None:
-    """The agent says the call is over. No tool can be used on it after this."""
+async def call_ended(
+    call_id: uuid.UUID, session: SessionDep, body: CallEnded | None = None
+) -> None:
+    """The agent says the call is over, with a short summary for next time if it has one.
+    No tool can be used on the call after this."""
     call = await session.get(Call, call_id)
     if call is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such call")
     if call.ended_at is None:
         call.ended_at = datetime.now(UTC)
-        await session.commit()
+    if body is not None and body.summary and body.summary.strip():
+        call.summary = body.summary.strip()[:SUMMARY_CHARACTERS]
+    await session.commit()

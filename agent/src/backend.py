@@ -1,4 +1,5 @@
-"""The agent's only way to see or change customer data: the backend's tool endpoints.
+"""The agent's only way to see or change customer data, or to search the store's policies:
+the backend's tool endpoints.
 
 The backend works out the customer from the call ID and writes every request to its tool
 log, so the agent never needs, and never gets, database access.
@@ -52,9 +53,24 @@ class Backend:
             raise ToolRefused(body["error"], body["summary"])
         return body["result"], body["summary"]
 
-    async def call_ended(self) -> None:
+    async def context(self) -> dict[str, Any] | None:
+        """The customer's first name and notes from their last few calls. None if the backend
+        can't be reached: the call goes ahead without them."""
         try:
-            await self._client.post(f"/agent/calls/{self.call_id}/ended")
+            response = await self._client.get(f"/agent/calls/{self.call_id}/context")
+            response.raise_for_status()
+            return response.json()
+        except httpx.HTTPError:
+            logger.warning("couldn't get the call's context", exc_info=True)
+            return None
+
+    async def call_ended(self, summary: str | None = None) -> None:
+        """Mark the call over, leaving a note for the customer's next call if there is one."""
+        try:
+            await self._client.post(
+                f"/agent/calls/{self.call_id}/ended",
+                json={"summary": summary} if summary else None,
+            )
         except httpx.HTTPError:
             logger.warning("couldn't tell the backend the call ended", exc_info=True)
 

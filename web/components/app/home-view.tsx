@@ -7,8 +7,10 @@ import {
   PhoneCallIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import { OrderList } from '@/components/app/order-list';
+import { RecentConversations } from '@/components/app/recent-conversations';
 import { Button } from '@/components/ui/button';
 import { BRAND } from '@/lib/brand';
+import type { Conversation } from '@/lib/conversations';
 import type { Order } from '@/lib/orders';
 
 /** Things to try saying, taken from the customer's own orders where possible. */
@@ -17,6 +19,7 @@ function suggestions(orders: Order[]): string[] {
   const delivered = orders.find((o) => o.status === 'delivered');
   const ideas = [
     open && `Where is my order ${open.order_number}?`,
+    delivered ? `Can I still return my ${shortName(delivered)}?` : 'How long do refunds take?',
     open && open.courier && `Which courier is bringing my ${shortName(open)}?`,
     delivered && `When was my ${shortName(delivered)} delivered?`,
     'What orders do I have with you?',
@@ -33,10 +36,19 @@ function shortName(order: Order): string {
 interface HomeViewProps {
   firstName: string;
   orders: Order[] | null;
+  conversations: Conversation[] | null;
+  /** True right after a call, while the assistant is still writing its note. */
+  afterCall: boolean;
   onStartCall: () => void;
 }
 
-export function HomeView({ firstName, orders, onStartCall }: HomeViewProps) {
+export function HomeView({
+  firstName,
+  orders,
+  conversations,
+  afterCall,
+  onStartCall,
+}: HomeViewProps) {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
       <div className="pb-8">
@@ -66,8 +78,9 @@ export function HomeView({ firstName, orders, onStartCall }: HomeViewProps) {
                   Talk to {BRAND.supportName}
                 </h2>
                 <p className="text-muted-foreground max-w-lg pt-1.5 leading-relaxed">
-                  Our AI support assistant can check the status of any of your orders, tell you when
-                  it will arrive and which courier has it.
+                  Our AI support assistant can check any of your orders, tell you when it will
+                  arrive, and answer questions about returns, refunds, delivery, warranty and
+                  payments, straight from our policies.
                 </p>
               </div>
 
@@ -119,30 +132,33 @@ export function HomeView({ firstName, orders, onStartCall }: HomeViewProps) {
               ))}
             </ul>
             <p className="text-muted-foreground pt-4 text-xs leading-relaxed">
-              Cancellations, returns and refunds are coming soon. For now the assistant can tell you
-              about your orders, but not change them.
+              The assistant can explain our returns and cancellation policies, but can&apos;t start
+              a return or cancel an order yet.
             </p>
           </section>
         </div>
 
-        <section className="bg-card h-fit overflow-hidden rounded-2xl border shadow-xs">
-          <div className="flex items-center justify-between border-b px-5 py-4">
-            <h2 className="text-foreground text-sm font-semibold">Your recent orders</h2>
-            {orders && (
-              <span className="text-muted-foreground text-xs">
-                {orders.length} {orders.length === 1 ? 'order' : 'orders'}
-              </span>
+        <div className="flex flex-col gap-6">
+          <section className="bg-card h-fit overflow-hidden rounded-2xl border shadow-xs">
+            <div className="flex items-center justify-between border-b px-5 py-4">
+              <h2 className="text-foreground text-sm font-semibold">Your recent orders</h2>
+              {orders && (
+                <span className="text-muted-foreground text-xs">
+                  {orders.length} {orders.length === 1 ? 'order' : 'orders'}
+                </span>
+              )}
+            </div>
+            {orders ? (
+              <OrderList orders={orders} />
+            ) : (
+              <p className="text-muted-foreground px-5 py-10 text-center text-sm">
+                We couldn&apos;t load your orders just now. The assistant can still look them up on
+                a call.
+              </p>
             )}
-          </div>
-          {orders ? (
-            <OrderList orders={orders} />
-          ) : (
-            <p className="text-muted-foreground px-5 py-10 text-center text-sm">
-              We couldn&apos;t load your orders just now. The assistant can still look them up on a
-              call.
-            </p>
-          )}
-        </section>
+          </section>
+          <RecentConversations initial={conversations} afterCall={afterCall} />
+        </div>
       </div>
     </main>
   );
