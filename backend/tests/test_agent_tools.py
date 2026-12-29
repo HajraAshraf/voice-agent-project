@@ -192,3 +192,30 @@ async def test_only_the_agent_can_end_a_call(client, demo):
     call_id = await start_call(client, "priya@example.com")
 
     assert (await client.post(f"/agent/calls/{call_id}/ended")).status_code == 401
+
+
+async def test_search_help_answers_with_sources(client, demo, policies):
+    call_id = await start_call(client, "priya@example.com")
+
+    body = (
+        await run_tool(client, call_id, "search_help", question="can i send back my head phones")
+    ).json()
+
+    assert body["ok"] is True
+    sources = [passage["source"] for passage in body["result"]["passages"]]
+    assert "Returns and refunds policy, page 1" in sources
+    assert body["summary"].startswith("Searched store policies: “can i send back my head phones”")
+    assert "Returns and refunds policy" in body["summary"]
+    [logged] = await logged_tool_calls()
+    assert (logged.tool, logged.succeeded) == ("search_help", True)
+
+
+async def test_search_help_says_when_nothing_is_relevant(client, demo, policies):
+    call_id = await start_call(client, "priya@example.com")
+
+    body = (await run_tool(client, call_id, "search_help", question="Tell me a joke")).json()
+
+    assert body["ok"] is True
+    assert body["result"]["passages"] == []
+    assert "don't know" in body["result"]["note"]
+    assert body["summary"] == "Searched store policies: “Tell me a joke” (nothing relevant)"

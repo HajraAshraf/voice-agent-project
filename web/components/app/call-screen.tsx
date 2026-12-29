@@ -8,19 +8,23 @@ import { AppHeader } from '@/components/app/app-header';
 import { Call } from '@/components/app/call';
 import { HomeView } from '@/components/app/home-view';
 import { Toaster } from '@/components/ui/sonner';
+import type { Conversation } from '@/lib/conversations';
 import type { Customer } from '@/lib/login';
 import type { Order } from '@/lib/orders';
 
 interface CallScreenProps {
   customer: Customer;
   orders: Order[] | null;
+  conversations: Conversation[] | null;
 }
 
-export function CallScreen({ customer, orders }: CallScreenProps) {
+export function CallScreen({ customer, orders, conversations }: CallScreenProps) {
   const router = useRouter();
   const [inCall, setInCall] = useState(false);
+  const [afterCall, setAfterCall] = useState(false);
   const endCall = useCallback((connected: boolean) => {
     setInCall(false);
+    setAfterCall(connected);
     if (connected) {
       toast('Call ended', {
         description: 'Thanks for calling. You can start a new call any time.',
@@ -44,6 +48,8 @@ export function CallScreen({ customer, orders }: CallScreenProps) {
         <HomeView
           firstName={customer.name.split(' ')[0]}
           orders={orders}
+          conversations={conversations}
+          afterCall={afterCall}
           onStartCall={() => setInCall(true)}
         />
       )}

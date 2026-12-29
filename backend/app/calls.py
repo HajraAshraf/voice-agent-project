@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, status
 from livekit import api
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.auth import CurrentCustomer
 from app.config import settings
@@ -125,3 +125,33 @@ async def call_tool_calls(
         select(ToolCall).where(ToolCall.call_id == call_id).order_by(ToolCall.created_at)
     )
     return [ToolCallOut.model_validate(row, from_attributes=True) for row in tool_calls]
+
+
+class RecentCall(BaseModel):
+    call_id: uuid.UUID
+    started_at: datetime
+    summary: str
+
+
+@router.get("/recent")
+async def recent_calls(customer: CurrentCustomer, session: SessionDep) -> list[RecentCall]:
+    """Your last few calls that the agent remembers, newest first. These are the summaries it
+    reads at the start of your next call."""
+    calls = await session.scalars(
+        select(Call)
+        .where(Call.customer_id == customer.id, Call.summary.is_not(None))
+        .order_by(Call.created_at.desc())
+        .limit(5)
+    )
+    return [
+        RecentCall(call_id=call.id, started_at=call.created_at, summary=call.summary or "")
+        for call in calls
+    ]
+
+
+@router.delete("/summaries", status_code=status.HTTP_204_NO_CONTENT)
+async def forget_calls(customer: CurrentCustomer, session: SessionDep) -> None:
+    """Forget my past calls: the agent no longer remembers any of them. The calls themselves
+    stay, because the daily call limit counts them."""
+    await session.execute(update(Call).where(Call.customer_id == customer.id).values(summary=None))
+    await session.commit()

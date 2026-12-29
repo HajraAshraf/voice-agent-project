@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # The agent sends this with every tool request, so only the agent can act on a call.
     # Make one with: openssl rand -hex 32
     agent_api_key: str
+    # Lets the admin page add and remove the PDFs the agent answers from. Empty turns the
+    # admin API off. Make one with: openssl rand -hex 32
+    admin_api_key: str = ""
 
     # Limits for the public demo, because every call minute uses paid speech and AI models.
     # The agent hangs up at max_call_seconds. Days are counted from midnight UTC.

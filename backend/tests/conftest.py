@@ -1,7 +1,8 @@
 """Tests run against their own database, voice_agent_test, so your demo data is never touched.
 
 It lives in the same local PostgreSQL, so run `docker compose up -d --wait` first. LiveKit
-settings are fake: nothing here talks to LiveKit.
+settings are fake: nothing here talks to LiveKit. Search tests use the real embedding model,
+which downloads once (about 70 MB).
 """
 
 import os
@@ -10,7 +11,7 @@ from pathlib import Path
 import psycopg
 from dotenv import dotenv_values
 
-from tests.helpers import TEST_AGENT_KEY, TEST_SECRET
+from tests.helpers import TEST_ADMIN_KEY, TEST_AGENT_KEY, TEST_SECRET
 
 BACKEND = Path(__file__).resolve().parents[1]
 TEST_DATABASE = "voice_agent_test"
@@ -30,6 +31,7 @@ def _use_test_settings() -> None:
         LIVEKIT_API_SECRET=TEST_SECRET,
         LIVEKIT_AGENT_DEPLOYMENT="test-deployment",
         AGENT_API_KEY=TEST_AGENT_KEY,
+        ADMIN_API_KEY=TEST_ADMIN_KEY,
     )
 
     # Start from an empty database each run, built by the same migrations as the real one.
@@ -70,3 +72,11 @@ async def demo() -> dict[str, Customer]:
     async with SessionLocal() as session:
         customers = await seed(session)
     return {customer.name.split()[0].lower(): customer for customer in customers}
+
+
+@pytest.fixture(scope="session")
+async def policies() -> None:
+    """The four sample store policies, loaded once for the whole run."""
+    from app.knowledge.load_samples import load_samples
+
+    await load_samples()

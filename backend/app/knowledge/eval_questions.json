@@ -1,0 +1,36 @@
+{
+  "about": "Caller-style questions and where the answer is. Some are written the way speech-to-text writes them. Used by python -m app.knowledge.evaluate and tests/test_retrieval.py.",
+  "answerable": [
+    {"question": "can i send back my head phones", "title": "Returns and refunds policy", "page": 1},
+    {"question": "How many days do I have to return a laptop?", "title": "Returns and refunds policy", "page": 1},
+    {"question": "Can I return lipstick I opened?", "title": "Returns and refunds policy", "page": 1},
+    {"question": "do i need to factory reset my phone before returning it", "title": "Returns and refunds policy", "page": 1},
+    {"question": "How long does a refund take to reach my card?", "title": "Returns and refunds policy", "page": 2},
+    {"question": "my order arrived broken what do i do", "title": "Returns and refunds policy", "page": 2},
+    {"question": "Do you charge for return pickup?", "title": "Returns and refunds policy", "page": 2},
+    {"question": "Is delivery free?", "title": "Shipping and delivery policy", "page": 1},
+    {"question": "how much is express delivery", "title": "Shipping and delivery policy", "page": 1},
+    {"question": "How long does shipping take to Ladakh?", "title": "Shipping and delivery policy", "page": 1},
+    {"question": "Which couriers do you use?", "title": "Shipping and delivery policy", "page": 1},
+    {"question": "what happens if i'm not home when the courier comes", "title": "Shipping and delivery policy", "page": 2},
+    {"question": "Can I change my delivery address after the order has shipped?", "title": "Shipping and delivery policy", "page": 2},
+    {"question": "my parcel is late and seems lost", "title": "Shipping and delivery policy", "page": 2},
+    {"question": "How long is the warranty on headphones?", "title": "Warranty and repairs policy", "page": 1},
+    {"question": "does the warranty cover a cracked screen", "title": "Warranty and repairs policy", "page": 1},
+    {"question": "What is Meridian Protect?", "title": "Warranty and repairs policy", "page": 2},
+    {"question": "my new laptop won't switch on at all", "title": "Warranty and repairs policy", "page": 2},
+    {"question": "Do you have cash on delivery?", "title": "Payments and cancellations policy", "page": 1},
+    {"question": "can i pay in emi", "title": "Payments and cancellations policy", "page": 1},
+    {"question": "Money was deducted but my order didn't go through", "title": "Payments and cancellations policy", "page": 1},
+    {"question": "Can I cancel my order after it ships?", "title": "Payments and cancellations policy", "page": 2},
+    {"question": "can i use two coupons on one order", "title": "Payments and cancellations policy", "page": 2}
+  ],
+  "off_topic": [
+    "What's the weather in Delhi today?",
+    "Can you recommend a good laptop for gaming?",
+    "Who won the cricket match yesterday?",
+    "What is the capital of France?",
+    "Tell me a joke",
+    "How do I bake a chocolate cake?"
+  ]
+}
