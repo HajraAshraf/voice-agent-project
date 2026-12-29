@@ -21,6 +21,10 @@ const DEMO_ACCOUNTS = [
   { name: 'Aisha Khan', email: 'aisha@example.com', about: 'Old delivery, one cancelled' },
 ];
 
+// How long sign-in keeps trying while the backend wakes up, and how often.
+const WAKE_TIMEOUT_MS = 90_000;
+const WAKE_RETRY_MS = 3_000;
+
 const inputClass = cn(
   'bg-card text-foreground placeholder:text-muted-foreground/70 h-11 w-full rounded-lg border px-3.5 text-[15px] shadow-xs outline-none transition',
   'border-input hover:border-foreground/25 focus-visible:border-primary focus-visible:ring-primary/15 focus-visible:ring-4',
@@ -34,30 +38,43 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [waking, setWaking] = useState(false);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      if (response.ok) {
-        router.replace('/');
-        router.refresh();
-        return;
+    // The hosted backend sleeps when nobody uses it, and answers 502/503/504 while it starts
+    // again. Keep trying for a while instead of failing the first time.
+    const giveUpAt = Date.now() + WAKE_TIMEOUT_MS;
+    let status = 0;
+    while (true) {
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        if (response.ok) {
+          router.replace('/');
+          router.refresh();
+          return;
+        }
+        status = response.status;
+      } catch {
+        status = 0;
       }
-      setError(
-        response.status === 401
-          ? 'That email and password don’t match an account.'
-          : 'We couldn’t sign you in just now. Please try again.'
-      );
-    } catch {
-      setError('We couldn’t sign you in just now. Please try again.');
+      const backendAsleep = status === 0 || status === 502 || status === 503 || status === 504;
+      if (!backendAsleep || Date.now() > giveUpAt) break;
+      setWaking(true);
+      await new Promise((resolve) => setTimeout(resolve, WAKE_RETRY_MS));
     }
+    setError(
+      status === 401
+        ? 'That email and password don’t match an account.'
+        : 'We couldn’t sign you in just now. Please try again.'
+    );
+    setWaking(false);
     setBusy(false);
   }
 
@@ -144,7 +161,7 @@ export function LoginForm() {
           {busy ? (
             <>
               <CircleNotchIcon className="animate-spin" weight="bold" />
-              Signing in…
+              {waking ? 'Starting up, this can take a minute…' : 'Signing in…'}
             </>
           ) : (
             <>

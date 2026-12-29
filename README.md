@@ -4,7 +4,7 @@ An AI customer support agent you talk to in the browser. It will answer question
 
 **Status:** sign in on the web page, start a call and ask where your order is. The agent looks it up, answers out loud, and every lookup is logged and shown on screen. It can't cancel or refund yet. See the [roadmap](#roadmap).
 
-**Live demo:** coming soon. Sign in with one of the [demo accounts](#demo-accounts). Demo calls last up to 3 minutes.
+**Live demo:** [meridian-voice-support.vercel.app](https://meridian-voice-support.vercel.app). Sign in with one of the [demo accounts](#demo-accounts). Demo calls last up to 3 minutes.
 
 ## How it fits together
 
@@ -157,7 +157,7 @@ The backend tests use their own database, `voice_agent_test`, in the local Postg
 - [ ] Cancellations with confirmation, and refunds
 - [ ] Answers from uploaded PDFs, and memory across calls
 - [ ] Human handoff, call analytics and latency tracking
-- [ ] Deployment
+- [x] Deployment
 
 ## Credits
 
