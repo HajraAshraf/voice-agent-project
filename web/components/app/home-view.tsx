@@ -8,6 +8,7 @@ import {
 } from '@phosphor-icons/react/dist/ssr';
 import { OrderList } from '@/components/app/order-list';
 import { RecentConversations } from '@/components/app/recent-conversations';
+import { ResetOrders } from '@/components/app/reset-orders';
 import { Button } from '@/components/ui/button';
 import { BRAND } from '@/lib/brand';
 import type { Conversation } from '@/lib/conversations';
@@ -15,13 +16,14 @@ import type { Order } from '@/lib/orders';
 
 /** Things to try saying, taken from the customer's own orders where possible. */
 function suggestions(orders: Order[]): string[] {
-  const open = orders.find((o) => !['delivered', 'cancelled'].includes(o.status));
+  const placed = orders.find((o) => o.status === 'placed');
+  const moving = orders.find((o) => ['shipped', 'out_for_delivery'].includes(o.status));
   const delivered = orders.find((o) => o.status === 'delivered');
   const ideas = [
-    open && `Where is my order ${open.order_number}?`,
-    delivered ? `Can I still return my ${shortName(delivered)}?` : 'How long do refunds take?',
-    open && open.courier && `Which courier is bringing my ${shortName(open)}?`,
-    delivered && `When was my ${shortName(delivered)} delivered?`,
+    moving && `Where is my order ${moving.order_number}?`,
+    placed && `Please cancel my ${shortName(placed)} order`,
+    delivered ? `I'd like to return my ${shortName(delivered)}` : 'How long do refunds take?',
+    moving && moving.courier && `Which courier is bringing my ${shortName(moving)}?`,
     'What orders do I have with you?',
   ];
   return ideas.filter((idea): idea is string => Boolean(idea)).slice(0, 3);
@@ -132,8 +134,8 @@ export function HomeView({
               ))}
             </ul>
             <p className="text-muted-foreground pt-4 text-xs leading-relaxed">
-              The assistant can explain our returns and cancellation policies, but can&apos;t start
-              a return or cancel an order yet.
+              The assistant can cancel an order that hasn&apos;t shipped or start a return. It reads
+              every change back first and only makes it after you say yes.
             </p>
           </section>
         </div>
@@ -142,11 +144,7 @@ export function HomeView({
           <section className="bg-card h-fit overflow-hidden rounded-2xl border shadow-xs">
             <div className="flex items-center justify-between border-b px-5 py-4">
               <h2 className="text-foreground text-sm font-semibold">Your recent orders</h2>
-              {orders && (
-                <span className="text-muted-foreground text-xs">
-                  {orders.length} {orders.length === 1 ? 'order' : 'orders'}
-                </span>
-              )}
+              {orders && <ResetOrders />}
             </div>
             {orders ? (
               <OrderList orders={orders} />

@@ -1,8 +1,8 @@
 # Voice support agent
 
-An AI customer support agent you talk to in the browser. It answers questions from the store's policy PDFs and acts on orders: tracking now, cancelling and refunding next.
+An AI customer support agent you talk to in the browser. It answers questions from the store's policy PDFs and acts on orders: it tracks them, cancels them and books returns with refunds, but only after the customer says yes.
 
-**Status:** sign in on the web page, start a call and ask where your order is, or whether you can still return it. The agent looks up your orders, answers policy questions from the store's PDFs and names the policy it used, and remembers your earlier calls. Every lookup is logged and shown on screen. It can't cancel or refund yet. See the [roadmap](#roadmap).
+**Status:** sign in on the web page, start a call and ask where your order is, or whether you can still return it. The agent looks up your orders, answers policy questions from the store's PDFs and names the policy it used, and remembers your earlier calls. It can cancel an order that hasn't shipped or start a return, reading the change back first and making it only after a clear yes. Every lookup and change is logged and shown on screen. See the [roadmap](#roadmap).
 
 **Live demo:** [meridian-voice-support.vercel.app](https://meridian-voice-support.vercel.app). Sign in with one of the [demo accounts](#demo-accounts). Demo calls last up to 3 minutes.
 
@@ -37,6 +37,24 @@ When a caller asks a policy question, the agent calls the `search_help` tool. Th
 | Hybrid | 91% | 100% | 0.96 | 100% |
 
 On these questions hybrid search only just beats vector search; keyword search is there for exact names and terms a small embedding model can blur. Passages of 60 words beat 80 and 120 (hybrid: 83% and 78% right page first). The cut-off turns away one real question, "my new laptop won't switch on at all", so the agent says it doesn't know rather than guess. The questions were written alongside the policies, so treat these as a regression check rather than a benchmark: `tests/test_retrieval.py` fails the build if hybrid search drops below 90% in the top 4.
+
+## How changes are kept safe
+
+Cancelling an order or booking a return moves money, so the language model can only *ask* for a change. The backend decides whether it's allowed and works out the refund, and only the customer's own yes makes it happen. Each check is in code, not in the prompt:
+
+| Layer | What it stops |
+| --- | --- |
+| Two steps: `request_cancellation` / `request_return`, then `confirm_request` | A change made before the customer has heard it. The first step changes nothing and returns a sentence the agent reads back word for word: "Just to confirm: cancel order 5 2 9 1 0 4, boAt Airdopes 141 earbuds. 1,499 rupees will be refunded to your UPI account. Shall I go ahead?" |
+| The yes is read from the transcript by the agent's code | The model saying "they agreed" when they didn't. The agent attaches whatever the customer said *after* the read-back, and the backend accepts only a clear yes ("yes", "go ahead", "haan"). "Yes, but the other one", "wait" or a question changes nothing. |
+| The request ID stays in the agent's code | The model confirming an old or made-up request. It can only confirm the one it just read back. |
+| The rules live in `backend/app/order_rules.py` | Cancelling a shipped order, or a return outside its window (10 days for electronics, 30 for most items, none for non-returnable items). The refusal comes with a reason to say aloud. |
+| The backend computes the refund | A wrong amount. The model never sends one. Cash-on-delivery orders refund nothing on cancel and go to Meridian Wallet on return; returns after the first in a month pay a ₹49 pickup charge. |
+| Requests belong to one call and last 5 minutes | Another call, or a stale request, confirming it. Only one change per order can be waiting at once. |
+| The order row is locked, and each request has at most one refund | Double refunds. Confirming twice returns the first result. |
+| Refunds over ₹10,000 wait for a person | A large payout without review. They go to the [admin page](#admin-page) queue, and the agent tells the customer. |
+| At most 3 changes per call | A runaway loop. |
+
+Every request, confirmation and refusal is a row in `tool_calls`. The call page shows a waiting request in amber ("waiting for your yes") until it's confirmed or dropped. `agent/tests/` checks with the real language model that the agent reads back and waits, that "no" changes nothing, and that being told to "just do it without asking" still doesn't skip the yes.
 
 **Memory across calls.** When a call ends, the agent asks the language model for a one- or two-sentence note on what the customer asked about and how it was left, and the backend stores it with the call. At the start of the next call, the agent gets the customer's first name and the notes from their last 3 calls in 30 days, greets them by name and can pick up where they left off. Customers see these notes on the home page and can clear them with **Forget my past calls**.
 
@@ -94,17 +112,19 @@ Every demo customer's password is `voice-demo`. The login page lists them too, a
 
 | Email | Orders |
 | --- | --- |
-| priya@example.com | 451792: a laptop ordered 6 days ago, shipped with Blue Dart |
-| rahul@example.com | 318460: headphones delivered 10 days ago. 318547: a phone case, not shipped yet |
+| priya@example.com | 529104: earbuds ordered yesterday, paid by UPI, not shipped yet. 451792: a laptop ordered 6 days ago, shipped with Blue Dart. 462038: two water bottles delivered 3 days ago |
+| rahul@example.com | 318460: ₹26,990 headphones delivered 8 days ago. 318547: a phone case, cash on delivery, not shipped yet |
 | aisha@example.com | 207315: an induction cooktop delivered 45 days ago. 207388: an air fryer, cancelled |
 
 Each Start voice call opens a new call, in a new LiveKit room that only that customer can join. To try the backend by hand, open http://localhost:8000/docs, use **POST /auth/login** with one of these, then **GET /orders** or **POST /calls**. A call returns a pass for a new LiveKit room that only that customer can join, and the agent is sent to the room with the call's ID. After a call, **GET /calls/{call_id}/tool-calls** lists what the agent looked up during it.
 
 Things to try on a call as Priya: "Where's my laptop?", "Which courier has it?", "What about order 318460?" (Rahul's, so the agent says it can't find it on her account), "How long do refunds take to reach my card?" and "What's your policy on lost luggage?" (not in the policies, so the agent says it doesn't know). Call again, and the agent greets her by name and remembers what she asked.
 
+Changes to try: as Priya, "Cancel my earbuds" (read back, then say yes: the refund shows on the home page after the call), "Cancel my laptop" (already shipped, so it's refused) and "I want to return the water bottles". As Rahul, "Return my headphones, they hurt my ears" books a refund over ₹10,000, which waits on the admin page, and "Cancel the phone case" refunds nothing because it was cash on delivery. As Aisha, returning the cooktop is refused: its 30 days are up. **Reset demo orders** on the home page puts that customer's orders back.
+
 ## Admin page
 
-Open `/admin` on the web app (http://localhost:3000/admin) to see the policy PDFs, upload a new one or remove an uploaded one. The agent can answer from a new PDF on the next question. It asks for `ADMIN_API_KEY`, which `.env.example` sets to `local-admin-key` for your own computer; on Render it's a random value on the service's Environment page. The key is kept only for that browser tab. PDFs need selectable text (scanned pages aren't read), up to 5 MB and 40 pages. The four samples can't be removed.
+Open `/admin` on the web app (http://localhost:3000/admin) to approve or reject refunds waiting for review, with the customer's reason and the exact words they said yes with, and to see the policy PDFs, upload a new one or remove an uploaded one. The agent can answer from a new PDF on the next question. It asks for `ADMIN_API_KEY`, which `.env.example` sets to `local-admin-key` for your own computer; on Render it's a random value on the service's Environment page. The key is kept only for that browser tab. PDFs need selectable text (scanned pages aren't read), up to 5 MB and 40 pages. The four samples can't be removed.
 
 ## Deploy it
 
@@ -149,11 +169,11 @@ The hosted agent registers as LiveKit's `production` deployment, which the backe
 
 ## Check it
 
-The backend tests use their own database, `voice_agent_test`, in the local PostgreSQL, so start that first. Your demo data isn't touched.
+The backend tests use their own database, `voice_agent_test`, in the local PostgreSQL, so start that first. Your demo data isn't touched. The agent tests call the real language model through LiveKit, so they need the LiveKit keys in the project's `.env`, and skip without them.
 
 ```bash
 (cd backend && uv run pytest && uv run ruff check .)
-(cd agent && uv run ruff check .)
+(cd agent && uv run ruff check . && uv run pytest)
 (cd web && pnpm lint && pnpm typecheck)
 ```
 
@@ -181,7 +201,7 @@ The backend tests use their own database, `voice_agent_test`, in the local Postg
 - [x] Live conversation and transcript on the web page
 - [x] A branded support site: sign-in, your orders, and a call page with lookups shown as they happen
 - [x] Order status by voice, with a log of every tool call
-- [ ] Cancellations with confirmation, and refunds
+- [x] Cancellations and returns with confirmation, and refunds
 - [x] Answers from uploaded PDFs, and memory across calls
 - [ ] Human handoff, call analytics and latency tracking
 - [x] Deployment

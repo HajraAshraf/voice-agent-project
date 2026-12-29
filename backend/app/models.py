@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -43,6 +44,42 @@ class OrderStatus(enum.StrEnum):
     OUT_FOR_DELIVERY = "out_for_delivery"
     DELIVERED = "delivered"
     CANCELLED = "cancelled"
+    RETURN_REQUESTED = "return_requested"
+
+
+class PaymentMethod(enum.StrEnum):
+    CARD = "card"
+    UPI = "upi"
+    COD = "cod"  # cash on delivery: nothing to refund until it's paid
+    WALLET = "wallet"  # Meridian Wallet, refunded instantly
+
+
+class ItemCategory(enum.StrEnum):
+    """Decides how long an item can be returned for. See app/order_rules.py."""
+
+    ELECTRONICS = "electronics"
+    LARGE_APPLIANCE = "large_appliance"
+    GENERAL = "general"
+    NON_RETURNABLE = "non_returnable"
+
+
+class RequestKind(enum.StrEnum):
+    CANCEL = "cancel"
+    RETURN = "return"
+
+
+class RequestStatus(enum.StrEnum):
+    PENDING = "pending"  # read back to the customer, waiting for their yes
+    CONFIRMED = "confirmed"
+    DECLINED = "declined"
+    EXPIRED = "expired"
+
+
+class RefundStatus(enum.StrEnum):
+    SCHEDULED = "scheduled"  # on its way to the customer
+    AWAITING_REVIEW = "awaiting_review"  # over the limit: a person has to approve it
+    APPROVED = "approved"
+    REJECTED = "rejected"
 
 
 class Customer(Base):
@@ -76,10 +113,14 @@ class Order(Base):
     expected_delivery: Mapped[date | None] = mapped_column(Date)
     courier: Mapped[str | None] = mapped_column(String(50))
     tracking_number: Mapped[str | None] = mapped_column(String(50))
+    payment_method: Mapped[PaymentMethod] = mapped_column(text_enum(PaymentMethod))
 
     customer: Mapped[Customer] = relationship(back_populates="orders")
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", cascade="all, delete-orphan", order_by="OrderItem.position"
+    )
+    refunds: Mapped[list["Refund"]] = relationship(
+        back_populates="order", passive_deletes=True, order_by="Refund.created_at"
     )
 
 
@@ -94,6 +135,7 @@ class OrderItem(Base):
     product_name: Mapped[str] = mapped_column(String(200))
     quantity: Mapped[int] = mapped_column(Integer)
     unit_price_paise: Mapped[int] = mapped_column(Integer)
+    category: Mapped[ItemCategory] = mapped_column(text_enum(ItemCategory))
 
     order: Mapped[Order] = relationship(back_populates="items")
 
@@ -179,7 +221,7 @@ class Document(Base):
 
 
 class DocumentChunk(Base):
-    """A passage of about 120 words from one page of a document, with two search indexes:
+    """A passage of about 60 words from one page of a document, with two search indexes:
     a vector for meaning and a full-text index for exact words like "warranty"."""
 
     __tablename__ = "document_chunks"
@@ -206,3 +248,61 @@ class DocumentChunk(Base):
     )
 
     document: Mapped[Document] = relationship(back_populates="chunks")
+
+
+class OrderRequest(Base):
+    """A change the agent asked for, such as cancelling an order, that waits for the
+    customer's spoken yes. The backend fills in every detail, including the refund, so the
+    language model can only point at an order, never set an amount."""
+
+    __tablename__ = "order_requests"
+    __table_args__ = (
+        # One request at a time per order, so two can't race each other.
+        Index(
+            "ix_order_requests_one_pending",
+            "order_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    call_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("calls.id", ondelete="CASCADE"), index=True
+    )
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[RequestKind] = mapped_column(text_enum(RequestKind))
+    reason: Mapped[str | None] = mapped_column(String(200))
+    refund_paise: Mapped[int] = mapped_column(Integer)
+    status: Mapped[RequestStatus] = mapped_column(text_enum(RequestStatus))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The customer's own words that confirmed it, as the speech-to-text heard them.
+    customer_reply: Mapped[str | None] = mapped_column(String(300))
+
+    order: Mapped[Order] = relationship()
+
+
+class Refund(Base):
+    """Money owed back to a customer. At most one per confirmed request, so confirming
+    the same request twice can't pay twice."""
+
+    __tablename__ = "refunds"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), index=True
+    )
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("order_requests.id", ondelete="CASCADE"), unique=True
+    )
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    method: Mapped[PaymentMethod] = mapped_column(text_enum(PaymentMethod))
+    status: Mapped[RefundStatus] = mapped_column(text_enum(RefundStatus))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    order: Mapped[Order] = relationship(back_populates="refunds")

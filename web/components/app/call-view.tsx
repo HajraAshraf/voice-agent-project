@@ -9,7 +9,13 @@ import {
   useTextStream,
   useVoiceAssistant,
 } from '@livekit/components-react';
-import { CheckCircleIcon, LockIcon, MagnifyingGlassIcon, XCircleIcon } from '@phosphor-icons/react';
+import {
+  CheckCircleIcon,
+  HourglassMediumIcon,
+  LockIcon,
+  MagnifyingGlassIcon,
+  XCircleIcon,
+} from '@phosphor-icons/react';
 import { AgentAudioVisualizerBar } from '@/components/agents-ui/agent-audio-visualizer-bar';
 import { AgentChatTranscript } from '@/components/agents-ui/agent-chat-transcript';
 import { AgentControlBar } from '@/components/agents-ui/agent-control-bar';
@@ -19,6 +25,9 @@ import { cn } from '@/lib/shadcn/utils';
 
 /** The agent sends one message on this topic after each lookup (agent/src/agent.py). */
 const ACTIVITY_TOPIC = 'support.activity';
+
+/** Tools that only ask for a change: it waits for the customer's yes (backend/app/agent_tools.py). */
+const WAITING_TOOLS = new Set(['request_cancellation', 'request_return']);
 
 interface Activity {
   id: string;
@@ -194,7 +203,14 @@ export function CallView({ maxCallSeconds }: CallViewProps) {
             <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto px-3 pb-4">
               {activity.map((item) => (
                 <li key={item.id} className="flex items-start gap-2.5 rounded-lg px-2 py-2">
-                  {item.ok ? (
+                  {item.ok && WAITING_TOOLS.has(item.tool) ? (
+                    <HourglassMediumIcon
+                      size={18}
+                      weight="fill"
+                      className="text-warning mt-px shrink-0"
+                      aria-label="Waiting for your answer"
+                    />
+                  ) : item.ok ? (
                     <CheckCircleIcon
                       size={18}
                       weight="fill"

@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     calls_per_customer_per_day: int = 3
     calls_per_day: int = 10
 
+    # Changes the agent makes to orders. A refund above the limit waits for a person to
+    # approve it on the admin page. A read-back the customer hasn't said yes to within
+    # request_minutes lapses, and one call can make at most actions_per_call changes.
+    refund_review_above_rupees: int = 10_000
+    request_minutes: int = 5
+    actions_per_call: int = 3
+
     session_days: int = 7
     call_token_minutes: int = 15
     # Browsers only send a Secure cookie over HTTPS, so this is off for localhost.

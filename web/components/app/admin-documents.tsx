@@ -9,6 +9,7 @@ import {
   TrashIcon,
   UploadSimpleIcon,
 } from '@phosphor-icons/react';
+import { AdminRefunds } from '@/components/app/admin-refunds';
 import { Button } from '@/components/ui/button';
 import { formatDay } from '@/lib/format';
 import { cn } from '@/lib/shadcn/utils';
@@ -136,10 +137,11 @@ export function AdminDocuments() {
           <LockSimpleIcon size={22} weight="bold" />
         </span>
         <div>
-          <h1 className="text-foreground text-xl font-semibold tracking-tight">Policy documents</h1>
+          <h1 className="text-foreground text-xl font-semibold tracking-tight">Admin</h1>
           <p className="text-muted-foreground pt-1 text-sm leading-relaxed">
-            Enter the admin key to manage the PDFs the assistant answers from. It&apos;s the{' '}
-            <code className="font-mono text-xs">ADMIN_API_KEY</code> set on the backend.
+            Enter the admin key to review large refunds and manage the PDFs the assistant answers
+            from. It&apos;s the <code className="font-mono text-xs">ADMIN_API_KEY</code> set on the
+            backend.
           </p>
         </div>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -166,103 +168,107 @@ export function AdminDocuments() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-foreground text-2xl font-semibold tracking-tight">
-            Policy documents
-          </h1>
-          <p className="text-muted-foreground max-w-xl pt-1.5 text-sm leading-relaxed">
-            The assistant answers policy questions only from these PDFs, and names the one it used.
-            A new PDF can be asked about straight away.
-          </p>
+    <div className="flex flex-col gap-10">
+      <AdminRefunds adminKey={key} />
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-foreground text-lg font-semibold tracking-tight">
+              Policy documents
+            </h2>
+            <p className="text-muted-foreground max-w-xl pt-1.5 text-sm leading-relaxed">
+              The assistant answers policy questions only from these PDFs, and names the one it
+              used. A new PDF can be asked about straight away.
+            </p>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                sessionStorage.removeItem(KEY_STORAGE);
+                setKey(null);
+                setDocuments(null);
+              }}
+            >
+              Sign out
+            </Button>
+            <Button onClick={() => fileInput.current?.click()} disabled={busy === 'upload'}>
+              {busy === 'upload' ? (
+                <CircleNotchIcon className="animate-spin" />
+              ) : (
+                <UploadSimpleIcon weight="bold" />
+              )}
+              {busy === 'upload' ? 'Reading the PDF…' : 'Upload a PDF'}
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/pdf,.pdf"
+              className="hidden"
+              onChange={upload}
+            />
+          </div>
         </div>
-        <div className="flex shrink-0 gap-2">
-          <Button
-            variant="ghost"
-            onClick={() => {
-              sessionStorage.removeItem(KEY_STORAGE);
-              setKey(null);
-              setDocuments(null);
-            }}
+
+        {error && (
+          <p
+            className="border-destructive/30 bg-destructive/5 text-destructive rounded-lg border px-4 py-3 text-sm"
+            role="alert"
           >
-            Sign out
-          </Button>
-          <Button onClick={() => fileInput.current?.click()} disabled={busy === 'upload'}>
-            {busy === 'upload' ? (
-              <CircleNotchIcon className="animate-spin" />
-            ) : (
-              <UploadSimpleIcon weight="bold" />
-            )}
-            {busy === 'upload' ? 'Reading the PDF…' : 'Upload a PDF'}
-          </Button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/pdf,.pdf"
-            className="hidden"
-            onChange={upload}
-          />
-        </div>
-      </div>
-
-      {error && (
-        <p
-          className="border-destructive/30 bg-destructive/5 text-destructive rounded-lg border px-4 py-3 text-sm"
-          role="alert"
-        >
-          {error}
-        </p>
-      )}
-
-      <section className="bg-card overflow-hidden rounded-2xl border shadow-xs">
-        {documents === null ? (
-          <p className="text-muted-foreground px-5 py-10 text-center text-sm">Loading…</p>
-        ) : (
-          <ul className="divide-y">
-            {documents.map((document) => (
-              <li key={document.id} className="flex items-center gap-4 px-5 py-4">
-                <span className="bg-muted text-foreground/70 flex size-10 shrink-0 items-center justify-center rounded-lg">
-                  <FilePdfIcon size={22} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-foreground truncate text-sm font-medium">{document.title}</p>
-                  <p className="text-muted-foreground truncate text-xs">
-                    {document.filename} · {document.pages} {document.pages === 1 ? 'page' : 'pages'}{' '}
-                    · {document.passages} {document.passages === 1 ? 'passage' : 'passages'} · added{' '}
-                    {formatDay(document.created_at)}
-                  </p>
-                </div>
-                {document.source === 'sample' ? (
-                  <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-xs font-medium">
-                    Sample
-                  </span>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => remove(document)}
-                    disabled={busy === document.id}
-                    className={cn('text-muted-foreground hover:text-destructive')}
-                    aria-label={`Remove ${document.title}`}
-                  >
-                    {busy === document.id ? (
-                      <CircleNotchIcon className="animate-spin" />
-                    ) : (
-                      <TrashIcon />
-                    )}
-                    Remove
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+            {error}
+          </p>
         )}
-      </section>
-      <p className="text-muted-foreground text-xs">
-        PDFs with selectable text, up to 5 MB and 40 pages. The sample policies ship with the
-        project and can&apos;t be removed.
-      </p>
+
+        <section className="bg-card overflow-hidden rounded-2xl border shadow-xs">
+          {documents === null ? (
+            <p className="text-muted-foreground px-5 py-10 text-center text-sm">Loading…</p>
+          ) : (
+            <ul className="divide-y">
+              {documents.map((document) => (
+                <li key={document.id} className="flex items-center gap-4 px-5 py-4">
+                  <span className="bg-muted text-foreground/70 flex size-10 shrink-0 items-center justify-center rounded-lg">
+                    <FilePdfIcon size={22} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-foreground truncate text-sm font-medium">{document.title}</p>
+                    <p className="text-muted-foreground truncate text-xs">
+                      {document.filename} · {document.pages}{' '}
+                      {document.pages === 1 ? 'page' : 'pages'} · {document.passages}{' '}
+                      {document.passages === 1 ? 'passage' : 'passages'} · added{' '}
+                      {formatDay(document.created_at)}
+                    </p>
+                  </div>
+                  {document.source === 'sample' ? (
+                    <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-xs font-medium">
+                      Sample
+                    </span>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => remove(document)}
+                      disabled={busy === document.id}
+                      className={cn('text-muted-foreground hover:text-destructive')}
+                      aria-label={`Remove ${document.title}`}
+                    >
+                      {busy === document.id ? (
+                        <CircleNotchIcon className="animate-spin" />
+                      ) : (
+                        <TrashIcon />
+                      )}
+                      Remove
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <p className="text-muted-foreground text-xs">
+          PDFs with selectable text, up to 5 MB and 40 pages. The sample policies ship with the
+          project and can&apos;t be removed.
+        </p>
+      </div>
     </div>
   );
 }

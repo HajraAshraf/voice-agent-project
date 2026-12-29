@@ -56,8 +56,10 @@ While talking, the page shows a **live transcript**, a **countdown timer**, and 
 lookup is also written to an audit table in the database.
 
 What it can do today: order status, items, dates, expected delivery, courier, tracking number,
-"is it late?", and listing recent orders. What it deliberately cannot do yet: cancel, refund,
-return, answer policy questions or hand off to a human (it says so plainly).
+"is it late?", listing recent orders, policy answers from PDFs, memory of earlier calls, and
+cancellations and returns with refunds after a spoken yes (see the README's "How changes are
+kept safe"). What it deliberately cannot do yet: change addresses, handle damaged items or hand
+off to a human (it says so plainly).
 
 ---
 
@@ -319,8 +321,8 @@ TOOLS = {
 }
 ```
 
-Adding a new capability (e.g. `cancel_order`) means adding one Pydantic argument model, one
-async function and one registry entry — the auth, scoping, validation, logging and error shape
+Adding a new capability (as `request_cancellation` and `confirm_request` were) means adding one
+Pydantic argument model, one async function and one registry entry — the auth, scoping, validation, logging and error shape
 come for free.
 
 ### 6.4 Shaping data for the model (`describe_order`)
@@ -900,15 +902,14 @@ There are no automated tests of the conversation itself yet (see roadmap: evals/
 
 Current limits:
 
-- Read-only: no cancellations, returns, refunds or address changes.
-- No knowledge base: can't answer product or policy questions (pgvector is installed for this).
-- No memory across calls; each call starts fresh.
+- No address changes, damaged-item claims or replacements.
+- No product or stock questions: the knowledge base holds policies only.
 - No human handoff.
 - No latency metrics, call analytics or automated conversation evals yet.
 - English only; free-tier cold starts.
 
 Roadmap (from the README):
 
-- [ ] Cancellations with explicit spoken confirmation, and refunds
-- [ ] Answers from uploaded PDFs (RAG on pgvector), and memory across calls
+- [x] Cancellations and returns with confirmation, and refunds
+- [x] Answers from uploaded PDFs (RAG on pgvector), and memory across calls
 - [ ] Human handoff, call analytics and latency tracking
