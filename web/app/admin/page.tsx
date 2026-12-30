@@ -4,11 +4,11 @@ import { ThemeToggle } from '@/components/app/theme-toggle';
 import { BRAND } from '@/lib/brand';
 
 export const metadata = {
-  title: `Policy documents · ${BRAND.supportName}`,
+  title: `Admin · ${BRAND.supportName}`,
   robots: { index: false },
 };
 
-/** Where staff manage the PDFs the assistant answers from. Not linked from the customer site;
+/** Where staff review large refunds and manage the PDFs the assistant answers from. Not linked from the customer site;
  * every request needs the admin key, which the backend checks. */
 export default function AdminPage() {
   return (

@@ -280,7 +280,9 @@ style. It's the main way to steer behaviour without training.
 2. **How to speak** — voice-specific style (see 4.3).
 3. **What you can do** — when to use `get_order_status` vs `list_orders`, answer only what was
    asked, compare dates with "today", apologise once if late, how to handle "not on this account".
-4. **What you can't do yet** — cancellations, refunds, policies, transfers; never invent; what
+4. **Changing orders** — read the tool's read-back word for word and wait; confirm only after a
+   clear yes; never say it's done before the confirm succeeds.
+5. **What you can't do yet** — address changes, damaged items, transfers; never invent; what
    to say if a lookup fails; never offer hold/transfer/callback.
 
 ### 4.3 Prompt engineering for voice
@@ -317,9 +319,9 @@ over-promise or make things up to be helpful.
 
 **Where.** "What you can't do yet" in `INSTRUCTIONS`.
 
-**How it is used here.** It refuses cancellations, address changes, returns, refunds, product
-and policy questions and transfers with a plain "I can't do that on this call yet", and never
-offers to hold, transfer or call back — actions it has no way to perform.
+**How it is used here.** It refuses address changes, damaged-item claims, product questions and
+transfers with a plain "I can't do that on this call", and never offers to hold, transfer or call
+back — actions it has no way to perform.
 
 ### 4.6 Conversation context (short-term memory)
 
@@ -645,8 +647,14 @@ tool → prompt says to answer policy questions only from retrieved passages. (R
 **What it is.** For actions with consequences (cancel, refund), the agent must confirm with the
 user before acting, and the backend must enforce eligibility.
 
-**Plan.** "Cancellations with confirmation, and refunds" (roadmap). Rules in backend code; the
-agent reads back the order and requires an explicit yes.
+**How it is used here.** Two steps. `request_cancellation` / `request_return` check the rules in
+`backend/app/order_rules.py`, compute the refund and return a read-back sentence; nothing
+changes. `confirm_pending_request` in the agent attaches what the customer said after the
+read-back, taken from the transcript by code, and the backend's `is_clear_yes` must accept it.
+The model never handles the request ID or the amount. Refunds over ₹10,000 also wait for a
+person on `/admin` (a second human in the loop). This follows LiveKit's "gate critical actions"
+advice, but the gate checks the customer's words rather than trusting the model's account of
+them.
 
 ### 8.4 Long-term memory across calls
 

@@ -22,15 +22,20 @@ export function CallScreen({ customer, orders, conversations }: CallScreenProps)
   const router = useRouter();
   const [inCall, setInCall] = useState(false);
   const [afterCall, setAfterCall] = useState(false);
-  const endCall = useCallback((connected: boolean) => {
-    setInCall(false);
-    setAfterCall(connected);
-    if (connected) {
-      toast('Call ended', {
-        description: 'Thanks for calling. You can start a new call any time.',
-      });
-    }
-  }, []);
+  const endCall = useCallback(
+    (connected: boolean) => {
+      setInCall(false);
+      setAfterCall(connected);
+      if (connected) {
+        // The assistant may have cancelled an order or booked a return: fetch the list again.
+        router.refresh();
+        toast('Call ended', {
+          description: 'Thanks for calling. You can start a new call any time.',
+        });
+      }
+    },
+    [router]
+  );
 
   const logOut = useCallback(async () => {
     await fetch('/api/auth/logout', { method: 'POST' });

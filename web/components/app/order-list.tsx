@@ -1,6 +1,6 @@
 import { PackageIcon } from '@phosphor-icons/react/dist/ssr';
 import { formatDay, formatMoney } from '@/lib/format';
-import type { Order, OrderStatus } from '@/lib/orders';
+import type { Order, OrderStatus, PaymentMethod, Refund } from '@/lib/orders';
 import { cn } from '@/lib/shadcn/utils';
 
 const STATUS: Record<OrderStatus, { label: string; className: string }> = {
@@ -14,8 +14,31 @@ const STATUS: Record<OrderStatus, { label: string; className: string }> = {
     label: 'Delivered',
     className: 'bg-success/15 text-[oklch(0.45_0.12_155)] dark:text-success',
   },
+  return_requested: {
+    label: 'Return requested',
+    className: 'bg-warning/15 text-[oklch(0.5_0.12_65)] dark:text-warning',
+  },
   cancelled: { label: 'Cancelled', className: 'bg-muted text-muted-foreground' },
 };
+
+const REFUND_TO: Record<PaymentMethod, string> = {
+  card: 'your card',
+  upi: 'your UPI account',
+  cod: 'Meridian Wallet',
+  wallet: 'Meridian Wallet',
+};
+
+function refundLine({ amount_paise, method, status }: Refund): string {
+  const amount = formatMoney(amount_paise);
+  switch (status) {
+    case 'awaiting_review':
+      return `Refund of ${amount} pending review`;
+    case 'rejected':
+      return `Refund of ${amount} declined after review`;
+    default:
+      return `Refund of ${amount} on its way to ${REFUND_TO[method]}`;
+  }
+}
 
 function progressLine(order: Order): string {
   switch (order.status) {
@@ -23,6 +46,8 @@ function progressLine(order: Order): string {
       return order.delivered_at ? `Delivered ${formatDay(order.delivered_at)}` : 'Delivered';
     case 'cancelled':
       return order.cancelled_at ? `Cancelled ${formatDay(order.cancelled_at)}` : 'Cancelled';
+    case 'return_requested':
+      return 'A courier will collect it in 2–3 days';
     default: {
       const arriving = order.expected_delivery
         ? `Arriving by ${formatDay(order.expected_delivery)}`
@@ -84,6 +109,21 @@ export function OrderList({ orders }: { orders: Order[] }) {
                 · {formatMoney(order.total_paise)}
               </p>
               <p className="text-muted-foreground pt-1.5 text-xs">{progressLine(order)}</p>
+              {order.refunds.map((refund, index) => (
+                <p
+                  key={index}
+                  className={cn(
+                    'pt-1 text-xs font-medium',
+                    refund.status === 'awaiting_review'
+                      ? 'dark:text-warning text-[oklch(0.5_0.12_65)]'
+                      : refund.status === 'rejected'
+                        ? 'text-muted-foreground'
+                        : 'dark:text-success text-[oklch(0.45_0.12_155)]'
+                  )}
+                >
+                  {refundLine(refund)}
+                </p>
+              ))}
             </div>
           </li>
         );

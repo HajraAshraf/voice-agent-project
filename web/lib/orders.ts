@@ -1,7 +1,22 @@
 import { cookies } from 'next/headers';
 import { BACKEND_URL } from '@/lib/backend';
 
-export type OrderStatus = 'placed' | 'shipped' | 'out_for_delivery' | 'delivered' | 'cancelled';
+export type OrderStatus =
+  | 'placed'
+  | 'shipped'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'return_requested'
+  | 'cancelled';
+
+export type PaymentMethod = 'card' | 'upi' | 'cod' | 'wallet';
+export type RefundStatus = 'scheduled' | 'awaiting_review' | 'approved' | 'rejected';
+
+export interface Refund {
+  amount_paise: number;
+  method: PaymentMethod;
+  status: RefundStatus;
+}
 
 export interface Order {
   id: string;
@@ -16,7 +31,15 @@ export interface Order {
   expected_delivery: string | null;
   courier: string | null;
   tracking_number: string | null;
-  items: { product_name: string; quantity: number; unit_price_paise: number }[];
+  payment_method: PaymentMethod;
+  items: {
+    product_name: string;
+    quantity: number;
+    unit_price_paise: number;
+    category: 'electronics' | 'large_appliance' | 'general' | 'non_returnable';
+  }[];
+  /** Oldest first. A cancelled or returned order has one. */
+  refunds: Refund[];
 }
 
 /** The logged-in customer's orders, newest first, or null if they couldn't be loaded.

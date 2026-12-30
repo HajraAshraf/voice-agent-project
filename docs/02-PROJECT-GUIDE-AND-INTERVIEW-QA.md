@@ -74,12 +74,15 @@ As **Priya** (`priya@example.com`):
 3. Interrupt it while it's speaking → it stops.
 4. "What about order 318460?" (that's Rahul's) → "I can't find that order on your account" —
    **security demo**.
-5. "Can you cancel it?" → it says plainly it can't do that yet — **scope/honesty demo**.
+5. "Cancel my earbuds" → it reads the change and the refund back and waits. Say "yes" → the
+   activity panel goes from amber "waiting for your yes" to "cancelled" — **safe actions demo**.
+   Then "Cancel my laptop" → refused, because it has shipped.
 6. "Can I talk to a human?" → it says it's an AI assistant and can't transfer yet.
 7. Point at the **Account activity** panel: every lookup, success or failure, is shown and logged.
 
-Other accounts: **Rahul** has a delivered order and one not shipped; **Aisha** has an old
-delivery and a cancelled order.
+Other accounts: **Rahul** has ₹26,990 headphones he can return (the refund waits for approval
+on `/admin`) and a cash-on-delivery order; **Aisha** has a delivery past its return window and a
+cancelled order. **Reset demo orders** on the home page undoes your changes.
 
 ## A6. How it works, in five boxes
 
@@ -200,8 +203,10 @@ calls and logs everything it does.
 
 **4. What can it do today, and what can't it?**
 It can list a customer's orders and give status, items, dates, expected delivery, courier,
-tracking number and whether it's late. It can't cancel, refund, return, answer policy questions
-or transfer to a human yet, and it says so plainly instead of pretending.
+tracking number and whether it's late; answer policy questions from the store's PDFs; cancel an
+order that hasn't shipped and book returns, with a refund, after reading the change back and
+hearing a clear yes. It can't change addresses, handle damaged items or transfer to a human yet,
+and it says so plainly instead of pretending.
 
 **5. What makes it different from a basic chatbot?**
 It's voice-first and real-time with interruptions; it acts on real data through tools; access
@@ -286,8 +291,8 @@ tool success rate and latency. The `tool_calls` table already records success an
 analytics is on the roadmap.
 
 **22. What would you add next for the product?**
-Cancellations with explicit spoken confirmation, refunds, answers from the store's policy
-documents (RAG), memory of past calls, and handoff to a human with a summary.
+Handoff to a human with a summary of the call, latency and containment dashboards, and
+damaged-item claims with a photo.
 
 ## B3. Architecture and system design
 
@@ -462,10 +467,13 @@ Upload PDFs, chunk them, create embeddings, store them in pgvector, and add a `s
 tool that does a similarity search and returns the top passages with sources. The prompt would
 say to answer policy questions only from those passages.
 
-**58. How would you add cancellations safely?**
-A `cancel_order` tool in the backend that checks the order belongs to the caller and is still
-cancellable (rules in code, not the model), plus a confirmation step: the agent must read back
-the order and get an explicit "yes" before calling it. Everything logged as today.
+**58. How did you add cancellations safely?**
+The model can only ask; the backend decides; only the customer's own yes makes it happen.
+`request_cancellation` checks ownership and the rules (in `order_rules.py`, not the prompt),
+computes the refund, stores a pending request for this call (5 minutes) and returns a sentence
+to read back. Nothing changes yet. Then `confirm_request` makes the change, but the agent's
+*code* attaches what the customer said after the read-back, and the backend accepts only a clear
+yes. Details in B6, questions 80–84.
 
 **59. How would you evaluate the agent's quality?**
 Scripted simulations of conversations (happy paths, wrong numbers, others' orders, injection
@@ -564,93 +572,123 @@ Both containers run as a non-root user, the local database only listens on 127.0
 are Secure in production, and the backend trusts the host's proxy headers so it knows requests
 are HTTPS.
 
+**80. How do you stop the agent cancelling or refunding when it shouldn't?**
+Layers, each in code. Two steps (request, then confirm), so nothing changes before the read-back.
+The rules and the refund amount are computed by the backend; the model never sends an amount.
+The yes is read from the transcript by the agent's code, not reported by the model. Requests
+belong to one call and expire after 5 minutes. Refunds over ₹10,000 wait for a person on
+`/admin`. At most 3 changes per call. Every step is in `tool_calls`.
+
+**81. Why not just tell the model "always confirm first" in the prompt?**
+A prompt is a request, not a guarantee. Models skip steps under pressure ("just do it, don't
+ask"), and a prompt injection, say in an uploaded PDF, could tell it to. In my design the model
+*can't* skip the yes: confirming with no reply after the read-back sends empty words, which the
+backend refuses. There's an agent test for exactly the "don't ask me" case.
+
+**82. How do you tell a real "yes"?**
+`is_clear_yes` in `order_rules.py`: it needs a yes word or phrase ("yes", "go ahead", "haan")
+and refuses anything with a no, a hesitation ("wait", "actually", "but"), a change ("the other
+one") or a question mark. It's deliberately strict: a false no costs the customer one more
+sentence; a false yes costs money. It's checked by unit tests with tricky replies.
+
+**83. What stops a double refund?**
+The confirm locks the order row (`SELECT … FOR UPDATE`), and the refunds table has a unique
+`request_id`, so one request can make at most one refund. Confirming twice returns the first
+result. A partial unique index allows only one pending request per order, and locks are always
+taken order first, then request, so two flows can't deadlock.
+
+**84. What's the human-in-the-loop part?**
+Refunds over a threshold (`REFUND_REVIEW_ABOVE_RUPEES`, ₹10,000) are created as
+`awaiting_review`. The agent tells the customer the team approves it first. Staff see them on
+`/admin` with the reason and the customer's exact words, and approve or reject once (a second
+review gets a 409).
+
 ## B7. Frontend
 
-**80. What was tricky on the front end?**
+**85. What was tricky on the front end?**
 LiveKit asks the token source more than once, and React runs effects twice in development, so a
 naive version created two or three calls per click. I memoised the pass promise in a ref and
 guarded the start with a ref, and I mount a fresh `<Call>` component per call.
 
-**81. How do you handle the backend being asleep?**
+**86. How do you handle the backend being asleep?**
 Render's free tier sleeps after 15 minutes and returns 502/503/504 while waking. The login form
 retries every 3 seconds for up to 90 seconds and shows "Starting up". The deploy guide also
 recommends an UptimeRobot ping on `/health` every 5 minutes to keep it awake.
 
-**82. How are errors shown?**
+**87. How are errors shown?**
 Mapped to human messages: microphone blocked or missing, login expired, daily limit reached (with
 the backend's reason), backend unreachable, agent failed. All as toasts, and the call ends cleanly.
 
-**83. What about browser autoplay rules?**
+**88. What about browser autoplay rules?**
 Browsers can block audio until the user interacts. A "Play the assistant's voice" button appears
 if that happens.
 
-**84. How much of the UI did you write?**
+**89. How much of the UI did you write?**
 The app-specific screens and logic — login, home, call page, activity panel, countdown, error
 handling — are mine. I started from LiveKit's MIT-licensed React starter for the visualizers,
 control bar and transcript components.
 
 ## B8. DevOps, testing and quality
 
-**85. How is it deployed?**
+**90. How is it deployed?**
 Web on Vercel (root `web`), backend on Render from a Blueprint (`render.yaml`) and Dockerfile,
 Postgres on Neon, the agent on LiveKit Cloud built from its Dockerfile with `lk agent deploy`, and
 a weekly GitHub Action to reset demo data.
 
-**86. How do the local agent and the production agent not clash?**
+**91. How do the local agent and the production agent not clash?**
 Agent deployments. Locally the agent registers as `dev-local` and the local backend dispatches to
 that; production uses LiveKit's `production` deployment. Same LiveKit project, no stolen calls.
 
-**87. How did you test it?**
+**92. How did you test it?**
 38 async backend tests against a separate, freshly migrated database: auth, order isolation, call
 passes (decoding and verifying the JWT), limits, and every tool path including others' orders,
 bad numbers, ended calls and logging. Plus ruff, ESLint and TypeScript checks, and manual calls.
 
-**88. Why a separate test database?**
+**93. Why a separate test database?**
 So tests never touch demo data, and because building it with the real migrations tests the
 migrations too. Each test gets fresh seed data.
 
-**89. What don't the tests cover?**
+**94. What don't the tests cover?**
 The conversation itself — whether the model picks the right tool and says the right thing — and
 the front end. I'd add agent simulations/evals and Playwright tests next.
 
-**90. Why uv and Python 3.13?**
+**95. Why uv and Python 3.13?**
 uv is very fast with lockfiles for reproducible installs locally, in Docker and in CI. 3.13 is
 pinned because every dependency has a ready-made build for it, including on Intel Macs.
 
-**91. What does the Docker setup look like?**
+**96. What does the Docker setup look like?**
 Multi-stage builds: install dependencies with uv in a build stage (cached separately from code),
 copy the virtualenv into a slim runtime image, run as a non-root user. The backend image runs
 migrations then uvicorn; the agent image runs `python src/agent.py start`.
 
 ## B9. Trade-offs, reflection and behaviour
 
-**92. What would you do differently?**
+**97. What would you do differently?**
 Add latency and quality metrics from day one, write conversation evals alongside backend tests,
 and design the rate limiter for scale. I'd also consider a paid always-on backend to avoid cold
 starts.
 
-**93. What did you learn?**
+**98. What did you learn?**
 Real-time voice UX matters as much as the model: turn-taking, interruptions and short spoken
 answers. And for agents, security belongs in the tool layer, not the prompt.
 
-**94. What are the main limitations?**
+**99. What are the main limitations?**
 Read-only, no knowledge base, no memory across calls, no human handoff, English only, free-tier
 cold starts and minute caps, and no automated conversation evals yet.
 
-**95. How did you handle cost?**
+**100. How did you handle cost?**
 Free tiers everywhere, an open-weights LLM, a 3-minute cap with a spoken warning, per-account and
 site-wide daily limits, and weekly data resets instead of a paid always-on setup.
 
-**96. How do you know it works in production?**
+**101. How do you know it works in production?**
 It's live; `/health` checks the DB and pgvector; every tool call is logged with success and
 duration; and I tested the demo scripts on the deployed site.
 
-**97. If I gave you two more weeks, what would you build?**
-Cancellations with confirmation and refunds, RAG over policy PDFs on pgvector, latency and
-containment dashboards from the call and tool logs, and an eval suite that runs scripted
-conversations before every deploy.
+**102. If I gave you two more weeks, what would you build?**
+Human handoff with a call summary, latency and containment dashboards from the call and tool
+logs, and LiveKit simulations of whole conversations that run before every deploy.
 
-**98. How would this fit into a real company's support stack?**
+**103. How would this fit into a real company's support stack?**
 Phone numbers via SIP into the same LiveKit agent, the tools pointed at the real order system's
 API, handoff to the existing helpdesk with a call summary, and analytics on containment and
 satisfaction.

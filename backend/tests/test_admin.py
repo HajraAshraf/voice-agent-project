@@ -62,3 +62,63 @@ async def test_samples_cannot_be_deleted(client, policies):
     response = await client.delete(f"/admin/documents/{sample.id}", headers=ADMIN)
 
     assert response.status_code == 403
+
+
+async def rahuls_headphone_return(client) -> None:
+    """A confirmed return whose refund is large enough to wait for review."""
+    from tests.test_agent_tools import run_tool, start_call
+
+    call_id = await start_call(client, "rahul@example.com")
+    requested = await run_tool(
+        client, call_id, "request_return", order_number="318460", reason="too tight"
+    )
+    await run_tool(
+        client,
+        call_id,
+        "confirm_request",
+        request_id=requested.json()["result"]["request_id"],
+        customer_words="yes please",
+    )
+
+
+async def test_refunds_waiting_for_review(client, demo):
+    await rahuls_headphone_return(client)
+
+    assert (await client.get("/admin/refunds")).status_code == 401
+    [refund] = (await client.get("/admin/refunds", headers=ADMIN)).json()
+
+    assert refund["order_number"] == "318460"
+    assert refund["customer_name"] == "Rahul Verma"
+    assert refund["amount_paise"] == 26990_00
+    assert (refund["kind"], refund["reason"], refund["customer_reply"]) == (
+        "return",
+        "too tight",
+        "yes please",
+    )
+
+
+async def test_approving_a_refund_happens_once(client, demo):
+    await rahuls_headphone_return(client)
+    [refund] = (await client.get("/admin/refunds", headers=ADMIN)).json()
+
+    unauthorised = await client.post(f"/admin/refunds/{refund['id']}/approve")
+    approved = await client.post(f"/admin/refunds/{refund['id']}/approve", headers=ADMIN)
+    again = await client.post(f"/admin/refunds/{refund['id']}/reject", headers=ADMIN)
+
+    assert unauthorised.status_code == 401
+    assert approved.json()["status"] == "approved"
+    assert again.status_code == 409
+    assert (await client.get("/admin/refunds", headers=ADMIN)).json() == []
+
+
+async def test_rejecting_a_refund(client, demo):
+    await rahuls_headphone_return(client)
+    [refund] = (await client.get("/admin/refunds", headers=ADMIN)).json()
+
+    rejected = await client.post(f"/admin/refunds/{refund['id']}/reject", headers=ADMIN)
+    missing = await client.post(
+        "/admin/refunds/00000000-0000-0000-0000-000000000000/approve", headers=ADMIN
+    )
+
+    assert rejected.json()["status"] == "rejected"
+    assert missing.status_code == 404
