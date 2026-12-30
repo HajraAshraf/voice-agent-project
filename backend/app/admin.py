@@ -9,7 +9,8 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
@@ -32,11 +33,22 @@ from app.models import (
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
-def require_admin(authorization: Annotated[str | None, Header()] = None) -> None:
+# Declared as a security scheme so the Swagger page at /docs has an Authorize button for it.
+admin_key = HTTPBearer(
+    scheme_name="Admin key",
+    description="The ADMIN_API_KEY value. Paste the key only: Swagger adds the Bearer prefix.",
+    auto_error=False,
+)
+
+
+def require_admin(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(admin_key)],
+) -> None:
     if not settings.admin_api_key:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "The admin API is turned off")
-    expected = f"Bearer {settings.admin_api_key}".encode()
-    if authorization is None or not secrets.compare_digest(authorization.encode(), expected):
+    if credentials is None or not secrets.compare_digest(
+        credentials.credentials.encode(), settings.admin_api_key.encode()
+    ):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Admin key missing or wrong")
 
 
@@ -184,9 +196,11 @@ async def review(session: SessionDep, refund_id: uuid.UUID, decision: RefundStat
 
 @router.post("/refunds/{refund_id}/approve", dependencies=[Depends(require_admin)])
 async def approve_refund(refund_id: uuid.UUID, session: SessionDep) -> RefundOut:
+    """Approve a refund that was waiting for a person, so it is paid out."""
     return await review(session, refund_id, RefundStatus.APPROVED)
 
 
 @router.post("/refunds/{refund_id}/reject", dependencies=[Depends(require_admin)])
 async def reject_refund(refund_id: uuid.UUID, session: SessionDep) -> RefundOut:
+    """Reject a refund that was waiting for a person. No money is paid out."""
     return await review(session, refund_id, RefundStatus.REJECTED)

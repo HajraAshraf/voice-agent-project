@@ -25,7 +25,8 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -87,9 +88,20 @@ REFUND_STATUS_WORDS = {
 }
 
 
-def require_agent(authorization: Annotated[str | None, Header()] = None) -> None:
-    expected = f"Bearer {settings.agent_api_key}".encode()
-    if authorization is None or not secrets.compare_digest(authorization.encode(), expected):
+# Declared as a security scheme so the Swagger page at /docs has an Authorize button for it.
+agent_key = HTTPBearer(
+    scheme_name="Agent key",
+    description="The AGENT_API_KEY value. Paste the key only: Swagger adds the Bearer prefix.",
+    auto_error=False,
+)
+
+
+def require_agent(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(agent_key)],
+) -> None:
+    if credentials is None or not secrets.compare_digest(
+        credentials.credentials.encode(), settings.agent_api_key.encode()
+    ):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Agent key missing or wrong")
 
 
@@ -591,7 +603,11 @@ class ToolResponse(BaseModel):
 
 
 @router.post("/tools/{tool}", dependencies=[Depends(require_agent)])
-async def run_tool(tool: str, body: ToolRequest, session: SessionDep) -> ToolResponse:
+async def run_tool(
+    tool: Annotated[str, Path(description="One of: " + ", ".join(TOOLS))],
+    body: ToolRequest,
+    session: SessionDep,
+) -> ToolResponse:
     """Run one tool for one call. A tool that can't do what was asked still answers 200,
     with ok false and a reason the agent can pass on."""
     spec = TOOLS.get(tool)
