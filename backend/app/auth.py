@@ -81,6 +81,8 @@ async def login(
     response: Response,
     session: SessionDep,
 ) -> CustomerOut:
+    """Sign in with email and password. Sets an HttpOnly `session` cookie, which the browser
+    (and this Swagger page) sends with every later request."""
     customer = await session.scalar(
         select(Customer).where(Customer.email == body.email.strip().lower())
     )
@@ -113,6 +115,7 @@ async def logout(
     session: SessionDep,
     token: Annotated[str | None, Cookie(alias=COOKIE_NAME)] = None,
 ) -> None:
+    """Sign out: ends the login session and clears the cookie."""
     if token:
         await session.execute(
             delete(LoginSession).where(LoginSession.token_hash == _hash_token(token))
@@ -125,4 +128,5 @@ async def logout(
 
 @router.get("/me")
 async def me(customer: CurrentCustomer) -> CustomerOut:
+    """The signed-in customer, or 401 if the session cookie is missing or expired."""
     return CustomerOut(id=customer.id, name=customer.name, email=customer.email)

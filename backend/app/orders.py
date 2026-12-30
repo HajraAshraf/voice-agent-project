@@ -49,7 +49,7 @@ class OrderOut(BaseModel):
 
 @router.get("")
 async def my_orders(customer: CurrentCustomer, session: SessionDep) -> list[OrderOut]:
-    """Newest first."""
+    """Your orders, newest first."""
     orders = await session.scalars(
         select(Order)
         .options(selectinload(Order.items), selectinload(Order.refunds))

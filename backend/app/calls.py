@@ -76,7 +76,9 @@ async def calls_today(session: SessionDep, customer_id: uuid.UUID | None = None)
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def start_call(customer: CurrentCustomer, session: SessionDep) -> CallStarted:
-    """Anything the browser sends (room name, identity, agent) is ignored: the backend decides."""
+    """Start a voice call: returns a pass for a new LiveKit room that only you can join, and sends
+    the agent there. Anything the browser sends (room name, identity, agent) is ignored: the
+    backend decides."""
     if await calls_today(session, customer.id) >= settings.calls_per_customer_per_day:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
