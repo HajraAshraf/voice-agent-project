@@ -4,7 +4,7 @@ An AI customer support agent you talk to in the browser. It answers questions fr
 
 **Status:** sign in on the web page, start a call and ask where your order is, or whether you can still return it. The agent looks up your orders, answers policy questions from the store's PDFs and names the policy it used, and remembers your earlier calls. It can cancel an order that hasn't shipped or start a return, reading the change back first and making it only after a clear yes. Every lookup and change is logged and shown on screen. See the [roadmap](#roadmap).
 
-**Live demo:** [meridian-voice-support.vercel.app](https://meridian-voice-support.vercel.app). Sign in with one of the [demo accounts](#demo-accounts). Demo calls last up to 3 minutes.
+**Live demo:** [vaani-voice-support.vercel.app](https://vaani-voice-support.vercel.app). Sign in with one of the [demo accounts](#demo-accounts). Demo calls last up to 3 minutes.
 
 ## How it fits together
 
@@ -24,7 +24,7 @@ When the agent needs an order, it calls the backend's tool endpoint (`POST /agen
 Store policies live in PDFs: four samples in `backend/app/knowledge/samples/` (returns, shipping, warranty, payments), plus any added on the [admin page](#admin-page). When a PDF is added, the backend reads it page by page, cuts it into overlapping passages of about 60 words, and stores each passage twice over in PostgreSQL:
 
 - as a 384-number vector from [BGE-small](https://huggingface.co/BAAI/bge-small-en-v1.5), a small embedding model that runs inside the backend, so no API key is needed and no question leaves the server;
-- in a full-text index, for exact words like "EMI" or "Meridian Protect".
+- in a full-text index, for exact words like "EMI" or "Vaani Protect".
 
 When a caller asks a policy question, the agent calls the `search_help` tool. The backend ranks passages both ways (pgvector for meaning, Postgres full-text search for words), merges the two lists with reciprocal rank fusion, and returns the best 4 with their source, such as "Returns and refunds policy, page 1". Passages less similar to the question than a set cut-off are dropped, so an off-topic question gets no passages and the agent says it doesn't know instead of guessing.
 
@@ -32,11 +32,11 @@ When a caller asks a policy question, the agent calls the `search_help` tool. Th
 
 | Search | Right page first | Right page in top 4 | MRR | Off-topic refused |
 | --- | --- | --- | --- | --- |
-| Vector only | 91% | 100% | 0.95 | 100% |
-| Keyword only | 65% | 96% | 0.76 | 100% |
+| Vector only | 91% | 100% | 0.96 | 100% |
+| Keyword only | 70% | 96% | 0.79 | 100% |
 | Hybrid | 91% | 100% | 0.96 | 100% |
 
-On these questions hybrid search only just beats vector search; keyword search is there for exact names and terms a small embedding model can blur. Passages of 60 words beat 80 and 120 (hybrid: 83% and 78% right page first). The cut-off turns away one real question, "my new laptop won't switch on at all", so the agent says it doesn't know rather than guess. The questions were written alongside the policies, so treat these as a regression check rather than a benchmark: `tests/test_retrieval.py` fails the build if hybrid search drops below 90% in the top 4.
+On these questions hybrid search ties vector search; keyword search is there for exact names and terms a small embedding model can blur. Passages of 60 words beat 80 and 120 (hybrid: 83% and 78% right page first). The cut-off turns away one real question, "my new laptop won't switch on at all", so the agent says it doesn't know rather than guess. The questions were written alongside the policies, so treat these as a regression check rather than a benchmark: `tests/test_retrieval.py` fails the build if hybrid search drops below 90% in the top 4.
 
 ## How changes are kept safe
 
@@ -48,7 +48,7 @@ Cancelling an order or booking a return moves money, so the language model can o
 | The yes is read from the transcript by the agent's code | The model saying "they agreed" when they didn't. The agent attaches whatever the customer said *after* the read-back, and the backend accepts only a clear yes ("yes", "go ahead", "haan"). "Yes, but the other one", "wait" or a question changes nothing. |
 | The request ID stays in the agent's code | The model confirming an old or made-up request. It can only confirm the one it just read back. |
 | The rules live in `backend/app/order_rules.py` | Cancelling a shipped order, or a return outside its window (10 days for electronics, 30 for most items, none for non-returnable items). The refusal comes with a reason to say aloud. |
-| The backend computes the refund | A wrong amount. The model never sends one. Cash-on-delivery orders refund nothing on cancel and go to Meridian Wallet on return; returns after the first in a month pay a ₹49 pickup charge. |
+| The backend computes the refund | A wrong amount. The model never sends one. Cash-on-delivery orders refund nothing on cancel and go to Vaani Wallet on return; returns after the first in a month pay a ₹49 pickup charge. |
 | Requests belong to one call and last 5 minutes | Another call, or a stale request, confirming it. Only one change per order can be waiting at once. |
 | The order row is locked, and each request has at most one refund | Double refunds. Confirming twice returns the first result. |
 | Refunds over ₹10,000 wait for a person | A large payout without review. They go to the [admin page](#admin-page) queue, and the agent tells the customer. |
@@ -154,7 +154,7 @@ Type every secret into the host's own dashboard or CLI, never into a committed f
    ```
 
    Then run `lk agent create`. It offers to load that file as the agent's secrets, builds `agent/Dockerfile` on LiveKit Cloud, and writes `livekit.toml`, which holds IDs only and should be committed. Later releases are `lk agent deploy`. Change secrets with `lk agent update-secrets --secrets-file .env.production`.
-5. **Vercel.** Import the repository, set the root directory to `web` and add `BACKEND_URL=https://<your-service>.onrender.com`. Rename the project to choose the link, for example `meridian-support.vercel.app`.
+5. **Vercel.** Import the repository, set the root directory to `web` and add `BACKEND_URL=https://<your-service>.onrender.com`. Rename the project to choose the link, for example `vaani-support.vercel.app`.
 6. **Keep the backend awake.** Render's free tier sleeps after 15 idle minutes and takes about a minute to wake. A free UptimeRobot monitor on `/health` every 5 minutes keeps it awake most of the time.
 
 The hosted agent registers as LiveKit's `production` deployment, which the backend calls when `LIVEKIT_AGENT_DEPLOYMENT` is empty. Your local `.env` keeps `dev-local`, so `lk agent dev` on your machine never takes calls from the public site.
@@ -191,7 +191,7 @@ The backend tests use their own database, `voice_agent_test`, in the local Postg
 - The agent's tools take an order number however speech-to-text writes it ("451 792", "4-5-1-7-9-2"). An order that isn't the caller's gets the same answer as one that doesn't exist, so the agent can't confirm that someone else's order number is real.
 - When a call ends, the agent tells the backend, with its note for next time, and no tool can be used on that call afterwards. A summary that fails or takes over 8 seconds is skipped; the call still ends normally.
 - Calls have a time limit and a daily limit (see [Deploy it](#deploy-it)). The call page counts down the time left, and a refused call says why. Calls from LiveKit's own console have no time limit.
-- The store is called Meridian, a made-up name. Change it in `web/lib/brand.ts`.
+- The store is called Vaani, a made-up name. The web pages take it from `web/lib/brand.ts`; the backend's refund wording (`order_rules.py`, `agent_tools.py`) and the sample policies (`backend/app/knowledge/samples/*.md`, rebuilt with `uv run python -m app.knowledge.make_samples`) name it too.
 
 ## Roadmap
 

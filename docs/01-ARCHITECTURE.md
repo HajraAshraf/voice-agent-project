@@ -1,4 +1,4 @@
-# Architecture: Meridian voice support agent
+# Architecture: Vaani voice support agent
 
 > Describes the code as of commit `77d5fd3` (30 December 2026): order lookups, answers from the
 > store's policy PDFs (RAG), memory across calls, and cancellations and returns with refunds
@@ -42,7 +42,7 @@ Companion documents:
 
 ## 1. What the system does
 
-**Meridian Support** is an AI customer-support line for a made-up online store called Meridian
+**Vaani Support** is an AI customer-support line for a made-up online store called Vaani
 Market. A customer signs in on a website, presses **Start voice call**, and talks out loud to an
 AI assistant in the browser. The assistant:
 
@@ -312,7 +312,7 @@ flowchart TD
 
 ### 5.4 Branding
 
-`lib/brand.ts` holds the store name ("Meridian", "Meridian Market", "Meridian Support"); every
+`lib/brand.ts` holds the store name ("Vaani", "Vaani Store", "Vaani Support"); every
 page reads it.
 
 ---
@@ -476,7 +476,7 @@ flowchart LR
 
 - **Vector search** finds meaning ("send back my headphones" → the returns passage).
 - **Keyword search** finds exact terms a small embedding model can blur ("EMI",
-  "Meridian Protect"). Words are OR-ed because a spoken question rarely contains every word of the
+  "Vaani Protect"). Words are OR-ed because a spoken question rarely contains every word of the
   passage that answers it.
 - **Reciprocal rank fusion (RRF)** merges the two ranked lists using only ranks, so the two very
   different score scales never need to be compared. `k = 60` is the usual constant.
@@ -494,8 +494,8 @@ for vector-only, keyword-only and hybrid search:
 
 | Search | hit@1 | hit@4 | MRR | Off-topic refused |
 | --- | --- | --- | --- | --- |
-| Vector only | 91% | 100% | 0.95 | 100% |
-| Keyword only | 65% | 96% | 0.76 | 100% |
+| Vector only | 91% | 100% | 0.96 | 100% |
+| Keyword only | 70% | 96% | 0.79 | 100% |
 | Hybrid | 91% | 100% | 0.96 | 100% |
 
 (Figures from the README.) `tests/test_retrieval.py` fails the build if hybrid drops below 90%
@@ -553,7 +553,7 @@ stateDiagram-v2
 5. The change limit and the rules are checked **again** (the order may have shipped meanwhile).
 6. The order becomes `cancelled` (with `cancelled_at`) or `return_requested`; the request becomes
    `confirmed` with `customer_reply` saved; a `refunds` row is created if there is money to
-   return. Cash on delivery is refunded to Meridian Wallet.
+   return. Cash on delivery is refunded to Vaani Wallet.
 7. Refunds above `refund_review_above_rupees` (₹10,000) are created as `awaiting_review` instead
    of `scheduled`; the read-back and the result tell the customer the team approves it first.
 
@@ -570,7 +570,7 @@ deliberately strict: a false no costs the customer one more sentence; a false ye
 | Not returnable by phone | `non_returnable` items, and `large_appliance` (damaged-on-arrival only, reported with a photo). |
 | Refund on cancel | Full amount; nothing for cash on delivery (nothing was paid). |
 | Refund on return | Full amount; ₹49 pickup charge from the second confirmed return in a calendar month. |
-| Refund timing (spoken) | Card / UPI: 5–7 business days; Meridian Wallet: instantly. |
+| Refund timing (spoken) | Card / UPI: 5–7 business days; Vaani Wallet: instantly. |
 
 **Human in the loop** (`admin.py`): `GET /admin/refunds?refund_status=awaiting_review` lists the
 queue (order, customer, items, reason, the customer's exact words, amount). `POST
@@ -1318,7 +1318,7 @@ the backend uses about 310 MB of Render's free 512 MB. `onnxruntime` (which runs
 recent Intel-Mac build, so `[tool.uv] required-environments` makes uv pick versions that install
 on both Intel Macs and Render's Linux.
 
-Live demo: <https://meridian-voice-support.vercel.app>
+Live demo: <https://vaani-voice-support.vercel.app>
 
 ---
 

@@ -24,8 +24,8 @@ const STATUS: Record<OrderStatus, { label: string; className: string }> = {
 const REFUND_TO: Record<PaymentMethod, string> = {
   card: 'your card',
   upi: 'your UPI account',
-  cod: 'Meridian Wallet',
-  wallet: 'Meridian Wallet',
+  cod: 'Vaani Wallet',
+  wallet: 'Vaani Wallet',
 };
 
 function refundLine({ amount_paise, method, status }: Refund): string {

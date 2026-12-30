@@ -19,7 +19,7 @@ def build(source: Path) -> Path:
     title = next(line[2:] for line in text.splitlines() if line.startswith("# "))
     pdf = FPDF(format="A4")
     pdf.set_title(title)
-    pdf.set_author("Meridian Store")
+    pdf.set_author("Vaani Store")
     # A fixed date keeps rebuilt PDFs byte-identical, so their hash (and the database) don't change.
     pdf.set_creation_date(datetime(2026, 12, 1, tzinfo=UTC))
     pdf.set_margins(20, 20, 20)

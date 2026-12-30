@@ -1,10 +1,10 @@
 # Shipping and delivery policy
 
-Meridian Store. Applies to deliveries within India.
+Vaani Store. Applies to deliveries within India.
 
 ## Delivery charges
 
-Delivery is free on orders of 499 rupees or more. Orders below 499 rupees have a delivery charge of 40 rupees. Meridian Plus members get free delivery on every order. Express delivery costs 99 rupees extra, whatever the order value.
+Delivery is free on orders of 499 rupees or more. Orders below 499 rupees have a delivery charge of 40 rupees. Vaani Plus members get free delivery on every order. Express delivery costs 99 rupees extra, whatever the order value.
 
 ## How long delivery takes
 

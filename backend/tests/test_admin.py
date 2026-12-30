@@ -6,7 +6,7 @@ from tests.helpers import TEST_ADMIN_KEY, TEST_AGENT_KEY
 from tests.pdfs import make_pdf
 
 ADMIN = {"Authorization": f"Bearer {TEST_ADMIN_KEY}"}
-GIFT_CARDS = "Meridian gift cards never expire. They can't be exchanged for cash."
+GIFT_CARDS = "Vaani gift cards never expire. They can't be exchanged for cash."
 
 
 def pdf_upload(data: bytes, name: str = "gift-cards.pdf"):

@@ -78,7 +78,7 @@ PAYMENT_WORDS = {
     PaymentMethod.CARD: "card",
     PaymentMethod.UPI: "UPI",
     PaymentMethod.COD: "cash on delivery",
-    PaymentMethod.WALLET: "Meridian Wallet",
+    PaymentMethod.WALLET: "Vaani Wallet",
 }
 REFUND_STATUS_WORDS = {
     RefundStatus.SCHEDULED: "on its way",
@@ -534,7 +534,7 @@ async def confirm_request(session: AsyncSession, call: Call, args: ConfirmArgume
             order_id=order.id,
             request_id=request.id,
             amount_paise=request.refund_paise,
-            # Cash on delivery is refunded to Meridian Wallet.
+            # Cash on delivery is refunded to Vaani Wallet.
             method=PaymentMethod.WALLET if method is PaymentMethod.COD else method,
             status=(
                 RefundStatus.AWAITING_REVIEW

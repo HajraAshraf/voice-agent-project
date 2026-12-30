@@ -1,6 +1,6 @@
 # Returns and refunds policy
 
-Meridian Store. Applies to all orders placed on our website and app.
+Vaani Store. Applies to all orders placed on our website and app.
 
 ## How long you have to return an item
 
@@ -24,7 +24,7 @@ Start a return from My Orders on our website or app, or ask our support assistan
 
 ## When you get your money back
 
-Refunds are started as soon as your return passes our quality check, usually within 2 days of the item reaching our warehouse. Refunds go back to the original payment method. Card and UPI refunds take 5 to 7 business days to show in your account. Refunds to Meridian Wallet are instant. For cash on delivery orders, we refund to your bank account or Meridian Wallet, as you choose.
+Refunds are started as soon as your return passes our quality check, usually within 2 days of the item reaching our warehouse. Refunds go back to the original payment method. Card and UPI refunds take 5 to 7 business days to show in your account. Refunds to Vaani Wallet are instant. For cash on delivery orders, we refund to your bank account or Vaani Wallet, as you choose.
 
 ## Damaged, faulty or wrong items
 

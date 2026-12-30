@@ -1,7 +1,7 @@
 /** The store this support line belongs to. A made-up name: change it here and every page follows. */
 export const BRAND = {
-  name: 'Meridian',
-  fullName: 'Meridian Market',
-  supportName: 'Meridian Support',
+  name: 'Vaani',
+  fullName: 'Vaani Store',
+  supportName: 'Vaani Support',
   assistantName: 'Support assistant',
 } as const;

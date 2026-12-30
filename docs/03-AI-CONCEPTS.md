@@ -108,7 +108,7 @@ synthesis, in real time.
 
 **Where.** `agent/src/agent.py` — `SupportAgent` class and `handle_call` function.
 
-**How it is used here.** The agent answers customer-support calls for the Meridian store. It
+**How it is used here.** The agent answers customer-support calls for the Vaani store. It
 greets the customer (by name, and "welcome back" if it has notes from earlier calls),
 understands questions about orders and store policies, uses tools to fetch the customer's real
 data, search the policy PDFs, and cancel or return orders after a spoken yes, and replies by
@@ -777,7 +777,7 @@ in `SEARCH_SQL`, the question goes through `plainto_tsquery` and its terms are j
 ranked by `ts_rank_cd`.
 
 **How it is used here.** The "keyword" half of hybrid search takes the top 20 passages by word
-match. It catches exact names and codes a small embedding model can blur ("EMI", "Meridian
+match. It catches exact names and codes a small embedding model can blur ("EMI", "Vaani
 Protect"). OR rather than AND, because a spoken question rarely contains every word of the
 passage that answers it.
 
@@ -791,8 +791,8 @@ scales (cosine similarity vs `ts_rank_cd`) never have to be compared.
 the commonly used constant.
 
 **How it is used here.** One SQL query: top 20 semantic + top 20 keyword → full outer join →
-RRF score → best 4. On this project's eval, hybrid and vector are close (hit@1 91% each, MRR 0.96
-vs 0.95) and keyword alone is weaker (65%); keyword search is kept as cheap insurance for exact
+RRF score → best 4. On this project's eval, hybrid and vector tie (hit@1 91% and MRR 0.96
+each) and keyword alone is weaker (70%); keyword search is kept as cheap insurance for exact
 terms in future uploads.
 
 ### 8.8 Similarity threshold and abstention
@@ -834,8 +834,8 @@ writes them, plus 6 off-topic ones); `backend/tests/test_retrieval.py`.
 
 | Search | hit@1 | hit@4 | MRR | Off-topic refused |
 | --- | --- | --- | --- | --- |
-| Vector | 91% | 100% | 0.95 | 100% |
-| Keyword | 65% | 96% | 0.76 | 100% |
+| Vector | 91% | 100% | 0.96 | 100% |
+| Keyword | 70% | 96% | 0.79 | 100% |
 | Hybrid | 91% | 100% | 0.96 | 100% |
 
 The eval chose the chunk size and the threshold, and `test_retrieval` fails the build if hybrid

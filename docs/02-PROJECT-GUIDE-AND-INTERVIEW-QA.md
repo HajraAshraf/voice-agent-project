@@ -23,7 +23,7 @@ used, see [03-AI-CONCEPTS.md](03-AI-CONCEPTS.md).
 > but only after reading the change back and hearing the customer's own yes. Every action goes
 > through secure backend tools, is shown live on screen and is logged.
 
-Live demo: <https://meridian-voice-support.vercel.app> (demo password `voice-demo`).
+Live demo: <https://vaani-voice-support.vercel.app> (demo password `voice-demo`).
 
 ## A2. The 30-second version
 
@@ -195,7 +195,7 @@ Be precise about this in interviews.
 5. Customers, orders, login, own-orders list, and signed call passes, with tests on a separate DB.
 6. Web login and call page with live transcript.
 7. **Order lookups by voice** through a backend tool endpoint, with a log of every tool call.
-8. Redesign as a branded support site (Meridian).
+8. Redesign as a branded support site (Vaani).
 9. Demo limits: 3-minute calls and daily caps.
 10. Deployment files and guide; deployed to Vercel, Render, Neon, LiveKit Cloud.
 11. Login retries while the free backend wakes up.
@@ -829,7 +829,7 @@ BGE is trained with an instruction prefix for search queries. `fastembed`'s `que
 **110. What is hybrid search and why use it?**
 Two rankings: vector similarity for meaning ("send back my headphones" finds the returns
 passage), and Postgres full-text search for exact words a small model blurs, like "EMI" or
-"Meridian Protect". Each puts forward its top 20, and I merge them.
+"Vaani Protect". Each puts forward its top 20, and I merge them.
 
 **111. What is reciprocal rank fusion?**
 A way to merge ranked lists using only positions: each passage scores 1/(60 + rank) from each list
@@ -849,7 +849,7 @@ and page that answers it, plus 6 off-topic ones. I report hit@1 (right page firs
 page in what the agent sees), MRR and the off-topic refusal rate, for vector, keyword and hybrid.
 Hybrid: 91%, 100%, 0.96, 100%. A test fails the build below 90% hit@4.
 
-**114. Hybrid only just beats vector on your eval. Why keep keyword search?**
+**114. Hybrid ties vector on your eval. Why keep keyword search?**
 Honestly, on these questions vector does almost all the work. Keyword search is insurance for exact
 names, codes and new terms in uploaded PDFs that a 384-dimension model may not separate. It costs
 one extra CTE in the same query. And the eval was written alongside the policies, so it's a

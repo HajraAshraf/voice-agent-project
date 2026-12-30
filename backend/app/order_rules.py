@@ -28,8 +28,8 @@ REFUND_TIME = {
 METHOD_WORDS = {
     PaymentMethod.CARD: "your card",
     PaymentMethod.UPI: "your UPI account",
-    PaymentMethod.WALLET: "your Meridian Wallet",
-    PaymentMethod.COD: "your Meridian Wallet",
+    PaymentMethod.WALLET: "your Vaani Wallet",
+    PaymentMethod.COD: "your Vaani Wallet",
 }
 
 

@@ -1,10 +1,10 @@
 # Payments and cancellations policy
 
-Meridian Store.
+Vaani Store.
 
 ## Ways to pay
 
-We accept UPI, credit and debit cards, net banking, Meridian Wallet, and cash on delivery. Cash on delivery is available on orders up to 50,000 rupees, and has a handling fee of 20 rupees. No-cost EMI is available on credit cards from major banks for orders of 3,000 rupees or more, over 3, 6 or 9 months.
+We accept UPI, credit and debit cards, net banking, Vaani Wallet, and cash on delivery. Cash on delivery is available on orders up to 50,000 rupees, and has a handling fee of 20 rupees. No-cost EMI is available on credit cards from major banks for orders of 3,000 rupees or more, over 3, 6 or 9 months.
 
 ## If a payment fails
 

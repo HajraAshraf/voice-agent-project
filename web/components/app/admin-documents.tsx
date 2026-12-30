@@ -25,7 +25,7 @@ interface Document {
 }
 
 // Kept for this browser tab only, so closing the tab signs you out.
-const KEY_STORAGE = 'meridian-admin-key';
+const KEY_STORAGE = 'vaani-admin-key';
 
 async function detail(response: Response, fallback: string): Promise<string> {
   try {

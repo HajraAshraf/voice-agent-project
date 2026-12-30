@@ -3,7 +3,7 @@
 Hybrid search: one list of passages ranked by meaning (vector similarity) and one ranked by
 the words themselves (Postgres full-text search), merged with reciprocal rank fusion. Meaning
 finds "send back my headphones" for a passage about returns; words find exact terms like
-"Meridian Protect" or "EMI" that a small embedding model can blur.
+"Vaani Protect" or "EMI" that a small embedding model can blur.
 """
 
 import uuid

@@ -24,8 +24,8 @@ interface ReviewRefund {
 const METHOD: Record<PaymentMethod, string> = {
   card: 'card',
   upi: 'UPI',
-  cod: 'Meridian Wallet',
-  wallet: 'Meridian Wallet',
+  cod: 'Vaani Wallet',
+  wallet: 'Vaani Wallet',
 };
 
 /** "hurt my ears" → "Hurt my ears." */

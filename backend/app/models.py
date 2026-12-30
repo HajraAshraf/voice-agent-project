@@ -51,7 +51,7 @@ class PaymentMethod(enum.StrEnum):
     CARD = "card"
     UPI = "upi"
     COD = "cod"  # cash on delivery: nothing to refund until it's paid
-    WALLET = "wallet"  # Meridian Wallet, refunded instantly
+    WALLET = "wallet"  # Vaani Wallet, refunded instantly
 
 
 class ItemCategory(enum.StrEnum):
